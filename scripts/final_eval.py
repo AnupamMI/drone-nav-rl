@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Final evaluation: every policy x every seed set, plus the "blocked path" subset.
 
-    python scripts/final_eval.py [--config configs/eval_final.yaml] [--only name1,name2]
+    python scripts/final_eval.py [--config configs/eval_final.yaml] [--env configs/env_default.yaml]
+                                 [--only name1,name2]
 
-Writes to results/final_eval/<config stem>/:
+--env overrides the config's env_config. A planner ``config`` path may contain
+``{env}``, replaced by the env config's stem (e.g. env_easy), so each env can use
+the planner gains tuned on that env's selection seeds.
+
+Writes to results/final_eval/<env config stem>/:
     episodes.csv   one row per (policy, seed set, seed): outcome, steps, path, blocked flag
     summary.json   aggregate metrics per policy and seed set (all / blocked / clear)
     summary.md     the same as Markdown tables, with 95% Wilson intervals on success
@@ -34,14 +39,14 @@ def resolve(path: str) -> Path:
     return p if p.is_absolute() else REPO_ROOT / p
 
 
-def build_factory(spec: dict):
+def build_factory(spec: dict, env_stem: str):
     t = spec["type"]
     if t == "random":
         return RandomPolicy(seed=int(spec["seed"]))
     if t == "go_to_goal":
         return GoToGoalPolicy(yaw_gain=float(spec["yaw_gain"]), align_threshold_rad=math.radians(spec["align_deg"]))
     if t == "potential_field":
-        return PotentialFieldPolicy(load_pf_config(resolve(spec["config"])))
+        return PotentialFieldPolicy(load_pf_config(resolve(spec["config"].format(env=env_stem))))
     if t == "ppo":
         from stable_baselines3 import PPO
 
@@ -101,12 +106,16 @@ def fmt_rate(s: dict) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--config", default=str(REPO_ROOT / "configs" / "eval_final.yaml"))
+    ap.add_argument("--env", default=None, help="env config overriding the eval config's env_config")
     ap.add_argument("--only", default=None, help="comma-separated policy names to run")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
     cfg = yaml.safe_load(Path(args.config).read_text())
+    if args.env:
+        cfg["env_config"] = args.env
     validate(cfg)
+    env_stem = Path(cfg["env_config"]).stem
     env_cfg = load_env_config(resolve(cfg["env_config"]))
     policies = cfg["policies"]
     if args.only:
@@ -114,7 +123,7 @@ def main() -> None:
         policies = [p for p in policies if p["name"] in keep]
         if missing := keep - {p["name"] for p in policies}:
             raise SystemExit(f"unknown policy names: {sorted(missing)}")
-    out = Path(args.out) if args.out else REPO_ROOT / "results" / "final_eval" / Path(args.config).stem
+    out = Path(args.out) if args.out else REPO_ROOT / "results" / "final_eval" / env_stem
     out.mkdir(parents=True, exist_ok=True)
 
     seed_sets = {n: list(range(s["start"], s["start"] + s["count"])) for n, s in cfg["seed_sets"].items()}
@@ -126,7 +135,7 @@ def main() -> None:
     summary: dict = {}
     rows = []
     for spec in policies:
-        factory = build_factory(spec)
+        factory = build_factory(spec, env_stem)
         summary[spec["name"]] = {}
         for set_name, seeds in seed_sets.items():
             t0 = time.perf_counter()
@@ -151,7 +160,10 @@ def main() -> None:
         w.writerows(rows)
     (out / "summary.json").write_text(json.dumps({"config": cfg, "results": summary}, indent=2, default=float))
 
-    lines = [f"# Final evaluation: {Path(args.config).name} (env {Path(cfg['env_config']).name})", ""]
+    lines = [f"# Final evaluation: {Path(args.config).name} (env {Path(cfg['env_config']).name})", "",
+             "Deterministic policies, one episode per seed. Success shown with a 95% Wilson interval. "
+             "'Blocked' = an obstacle footprint (+ blocking_margin) intersects the straight start->goal segment.",
+             ""]
     for set_name, seeds in seed_sets.items():
         nb = sum(blocked[set_name])
         lines += [f"## {set_name}: {len(seeds)} seeds ({nb} with a blocked straight path)", "",
