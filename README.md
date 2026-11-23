@@ -35,15 +35,31 @@ Simulation is built on
 
 ## Results
 
-*Placeholders until the corresponding experiments have been run.*
+**Easy stage** ([configs/env_easy.yaml](configs/env_easy.yaml): 0–3 obstacles,
+start and goal at least 3 m apart). The eval set is 100 fixed seeds, disjoint from
+the training seeds, and the policy is evaluated deterministically. Single training
+seed so far.
 
-| Method | Success rate | Collision rate | Timeout rate | Mean path length | Mean time to goal |
-|---|---|---|---|---|---|
-| PPO (depth CNN) | TBD | TBD | TBD | TBD | TBD |
-| Potential field / DWA | TBD | TBD | TBD | TBD | TBD |
+| Method | Success | Collision | Out of bounds | Timeout | Mean steps | Path efficiency (successful) |
+|---|---|---|---|---|---|---|
+| Random actions | 0% | 46% | 5% | 49% | 327 | – |
+| Fly straight at goal (ignores depth) | 82% | 18% | 0% | 0% | 99 | 0.99 |
+| **PPO, best checkpoint (225k steps)** | **100%** | **0%** | 0% | 0% | 110 | 0.94 |
+| PPO, final checkpoint (500k steps) | 74% | 13% | 12% | 1% | 142 | 0.83 |
+| Potential field / DWA | TBD | TBD | TBD | TBD | TBD | TBD |
 
-Training curves, per-difficulty breakdowns and demo GIFs will go in `results/` and
-`demo/`.
+Path efficiency = shortest possible path (to the success sphere) / flown path length.
+31 of the 100 eval layouts have an obstacle within 0.3 m of the straight start-goal
+line. The best PPO checkpoint succeeds on all 31, and the straight-line baseline
+fails 18 of them, so the policy does use the depth image to avoid obstacles.
+
+**Known issue: the policy degrades after its peak.** Eval success went from 100% at
+225k steps down to ~70–75% by 500k, with collisions rising. Over the same period
+PPO's `approx_kl` grew from ~0.02 to ~0.08 and `clip_fraction` from ~0.15 to
+0.3–0.39. See [results/easy_ppo_seed0/](results/easy_ppo_seed0/) for the learning
+curve and trajectories. Training is being stabilised before the harder stages.
+
+![learning curve](results/easy_ppo_seed0/learning_curve.png)
 
 ## Setup
 
@@ -145,17 +161,63 @@ and the code has no built-in defaults.
   buffer is converted to metric depth with `z = far·near / (far − (far − near)·d)`,
   and tests check this against rendered walls at known distances.
 
+## Training
+
+`agents/train.py`, configured by [configs/train_default.yaml](configs/train_default.yaml)
+(one-line rationale per hyperparameter):
+
+- **PPO (stable-baselines3):** 8 `SubprocVecEnv` CPU workers. The network and the
+  PPO updates run on the Orin's GPU. Rollouts are 2048 steps, with batch 512,
+  10 epochs, learning rate 3e-4, γ = 0.99, λ = 0.95, clip 0.2, entropy coefficient 0.001.
+- **Policy ([agents/policy.py](agents/policy.py), 233k parameters):**
+  - Depth: 3× (Conv → ReLU) → Linear(128).
+  - State: MLP(64, 64).
+  - The two are concatenated and feed separate Tanh MLP heads for the policy and
+    the value (128, 64).
+  - Only Conv, ReLU, Gemm, Flatten, Concat and Tanh are used, and the tests check
+    this on the exported graph. The deterministic actor exports to ONNX and matches
+    PyTorch within 1e-4.
+- **Reward-only normalisation:** `VecNormalize(norm_obs=False, norm_reward=True)`.
+  - The depth image and the state vector are never normalised. Depth is already in
+    [0, 1] with a physical meaning, and the deployed network sees exactly what the
+    env produces, so no running statistics have to be shipped with the model.
+  - Rewards are scaled by a running estimate of the return's standard deviation.
+    This keeps value targets at roughly unit scale when the reward weights or the
+    curriculum stage change. It affects training only: inference never sees rewards,
+    and `vecnormalize.pkl` is needed only to resume a run.
+- **Seeds:** each training episode is reset with an explicit seed
+  `seed·10⁶ + worker + 8k`. Eval uses the fixed seeds `10⁹ … 10⁹+99`, and a check
+  raises an error if the two ranges could ever overlap.
+- **Logging (TensorBoard):**
+  - Episode return and length.
+  - Rolling (100-episode) success, collision, out-of-bounds and timeout rates.
+  - Each reward term separately, plus path length.
+  - Steps/s, rollout time and update time.
+  - `eval/*` from the fixed-seed deterministic eval every 25k steps.
+- **Eval workers:** 8 CPU processes running the exported ONNX actor on onnxruntime.
+  PyTorch's CPU convolutions take 13 ms per call on this Jetson build, against
+  0.25 ms for onnxruntime with identical outputs.
+- **Run directory** `runs/<name>/`:
+  - Resolved train and env configs, git commit (plus a diff if the tree was dirty).
+  - TensorBoard logs, checkpoints every 50k steps, `eval.csv`.
+  - `best_model.zip` (best eval success rate) and `final_model.zip`.
+
 ## Usage
 
-*Commands will be filled in as each stage is implemented.*
-
 ```bash
-pytest                                                         # unit tests (~20 s)
+pytest                                                         # unit tests (~45 s)
 python scripts/smoke_env.py --episodes 8                       # random-action episodes, frames + plot -> results/smoke/
 python scripts/bench_vecenv.py                                 # env throughput vs number of workers
-python -m agents.train_ppo --config configs/train_ppo.yaml     # PPO training (step 3)
-tensorboard --logdir runs/
-python -m eval.evaluate --config configs/eval.yaml             # PPO vs classical baseline
+python scripts/eval_baselines.py                               # random + go-to-goal on the eval seeds
+
+# PPO training, detached so it survives a dropped SSH/IDE session
+nohup setsid python -u -m agents.train --run-name easy_ppo_seed0 \
+    > runs/easy_ppo_seed0.log 2>&1 < /dev/null &
+grep '^\[eval\]' runs/easy_ppo_seed0.log                       # one line per eval
+tensorboard --logdir runs/ --bind_all                          # then open http://<orin-ip>:6006
+python scripts/plot_run.py runs/easy_ppo_seed0                 # learning curve + eval trajectories -> results/
+
+python -m eval.evaluate --config configs/eval.yaml             # PPO vs classical baseline (step 4)
 python -m deploy.export_onnx  && python -m deploy.build_trt    # export + TensorRT engine
 python -m deploy.benchmark                                     # latency on the Orin
 ```
@@ -217,7 +279,21 @@ Setting BLAS/OpenMP to one thread per worker made no difference, and the board w
 at 51–55 °C (no throttling). The per-worker slowdown at high worker counts comes
 from shared CPU and memory resources.
 
-Training throughput (PPO steps/s on the Orin): TBD.
+### Training throughput (PPO, 8 workers, MAXN)
+
+| | Steps/s |
+|---|---|
+| Env only (8 workers, random actions) | 764 |
+| PPO iteration (rollout + update) | 205–215 |
+| End-to-end over 500k steps (including 21 fixed-seed evals) | 169 (49.5 min) |
+
+Each 2048-step iteration takes about 7.3 s for the rollout and 2.3 s for the PPO
+update. The rollout is dominated by the per-step GPU policy forward pass:
+**12.2 ms for a batch of 8**, almost all of it fixed per-call overhead (kernel
+launches and host↔device synchronisation) rather than compute. This overhead does
+not grow with the batch size, so more envs per forward pass is the main lever.
+At the measured rate, **5M steps take about 8.2 h**, or about 6.6 h with evals
+spaced further apart.
 
 ## Limitations
 

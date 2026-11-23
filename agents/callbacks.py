@@ -34,6 +34,14 @@ class TrainStatsCallback(BaseCallback):
     def _on_training_start(self) -> None:
         self._t_last, self._n_last = time.perf_counter(), self.num_timesteps
         self._t_start = self._t_last
+        self._t_rollout_end = None
+
+    def _on_rollout_start(self) -> None:
+        now = time.perf_counter()
+        self._t_rollout_start = now
+        if self._t_rollout_end is not None:
+            # time between the previous rollout's end and this start = the PPO update
+            self.logger.record("time/update_s", now - self._t_rollout_end)
 
     def _on_step(self) -> bool:
         for info, done in zip(self.locals["infos"], self.locals["dones"]):
@@ -47,6 +55,9 @@ class TrainStatsCallback(BaseCallback):
 
     def _on_rollout_end(self) -> None:
         now = time.perf_counter()
+        self._t_rollout_end = now
+        # rollout_s includes any eval that ran during this rollout (see time/eval_s)
+        self.logger.record("time/rollout_s", now - self._t_rollout_start)
         # steps/s over the last rollout *including* the previous PPO update
         self.logger.record("time/steps_per_sec", (self.num_timesteps - self._n_last) / max(now - self._t_last, 1e-9))
         self.logger.record("time/steps_per_sec_overall",

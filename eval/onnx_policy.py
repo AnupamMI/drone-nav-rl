@@ -26,6 +26,7 @@ class OnnxPolicyFactory:
     def __call__(self, env):
         import onnxruntime as ort
 
+        ort.set_default_logger_severity(3)  # hide the harmless Jetson GPU-discovery warning
         so = ort.SessionOptions()
         so.intra_op_num_threads = self.num_threads
         so.inter_op_num_threads = 1

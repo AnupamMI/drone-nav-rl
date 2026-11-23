@@ -1,0 +1,5 @@
+commit: 82b8fe058231684aabfc14b93bb1b4e76db7d8aa
+branch: main
+dirty: False
+command: /home/jetson/drone-nav-rl/agents/train.py --run-name easy_ppo_seed0
+started: 2026-11-23T14:54:05.637033
