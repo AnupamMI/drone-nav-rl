@@ -1,0 +1,27 @@
+# Depth-based artificial potential field planner (baselines/potential_field.py).
+# Uses the same observation as the PPO policy: normalised depth image + state vector.
+# All lengths in metres, angles in degrees. Current values are hand-set defaults,
+# NOT tuned yet. Tuning (scripts/tune_planner.py) may use only the 100 *selection*
+# seeds; the 500 held-out seeds are never used for tuning.
+
+scan:
+  band_rows_above: 12       # image rows above the optical centre used for the range scan
+  band_rows_below: 2        # rows below the centre (further down mostly sees the ground)
+
+repulsion:
+  influence_dist: 2.0       # scan points farther than this exert no force
+  gain: 1.5                 # k_rep in k * (1/d - 1/d0) / d^2, averaged over image columns
+
+attraction:
+  gain: 1.0                 # pull towards the goal; saturates beyond saturation_dist
+  saturation_dist: 1.0      # inside this distance the pull falls off linearly
+
+control:                    # outputs are normalised actions in [-1, 1]
+  yaw_gain: 2.0             # yaw-rate command per radian of heading error to the net force
+  align_deg: 35.0           # fly forward only when the net force is within this bearing
+  lateral_gain: 0.6         # sideways command from the lateral component of the net force
+  vertical_gain: 1.0        # climb/descend command per metre of goal altitude error
+  front_half_angle_deg: 20.0  # columns within this bearing define the frontal clearance
+  stop_dist: 0.5            # frontal clearance at which forward speed reaches 0
+  slow_dist: 1.5            # frontal clearance below which forward speed is reduced
+  escape_yaw: 0.8           # yaw command used to break a frontal deadlock (forces cancel)

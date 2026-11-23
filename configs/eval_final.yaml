@@ -1,0 +1,20 @@
+# Final evaluation (scripts/final_eval.py). Every policy runs deterministically on
+# every seed set with the same env config. Seed sets must be disjoint from each other
+# and from training seeds (training uses seeds < train.eval.seeds_start).
+
+env_config: configs/env_easy.yaml
+n_workers: 8
+blocking_margin: 0.3          # an obstacle footprint within this of the straight
+                              # start->goal segment counts as "blocks the straight path"
+seed_sets:
+  selection: {start: 1000000000, count: 100}   # used for checkpoint selection and planner tuning
+  heldout:   {start: 1000001000, count: 500}   # never used for any selection or tuning
+
+policies:
+  - {name: random, type: random, seed: 0}
+  - {name: go_to_goal, type: go_to_goal, yaw_gain: 2.0, align_deg: 30.0}
+  - {name: potential_field, type: potential_field, config: configs/planner_pf.yaml}
+  - {name: ppo_v0_best, type: ppo, path: runs/easy_ppo_seed0/best_model.zip}
+  - {name: ppo_v0_final, type: ppo, path: runs/easy_ppo_seed0/final_model.zip}
+  - {name: ppo_stable_best, type: ppo, path: runs/easy_ppo_s0_stable/best_model.zip}
+  - {name: ppo_stable_final, type: ppo, path: runs/easy_ppo_s0_stable/final_model.zip}
