@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Training outputs: checkpoints and logs
+checkpoints/
+runs/
+logs/
+tb_logs/
+**/tensorboard/
+events.out.tfevents.*
+*.zip
+*.pt
+*.pth
+*.ckpt
+wandb/
+
+# Exported models / TensorRT engines (rebuilt per device)
+*.onnx
+*.engine
+*.plan
+*.trt
+*.timing_cache
+
+# Large media and data
+results/**/*.mp4
+results/**/*.avi
+demo/raw/
+*.mkv
+*.npz
+*.npy
+*.h5
+*.hdf5
+*.bag
+*.tar
+*.tar.gz
+
+# results/ stays committable for tables (*.csv, *.md, *.json) and plots (*.png, *.svg).
+# Large videos belong in demo/ as compressed GIFs or are hosted externally.

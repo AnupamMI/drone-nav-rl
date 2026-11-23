@@ -1,0 +1,39 @@
+# drone-nav-rl Python dependencies (Python 3.10, Jetson AGX Orin / JetPack 6).
+#
+# Do NOT `pip install -r requirements.txt` on its own on a Jetson: use
+# scripts/setup_jetson.sh, which installs things in the right order:
+#
+#   1. torch / torchvision from the Jetson index (CUDA-enabled aarch64 wheels):
+#        pip install torch==2.11.0 torchvision==0.26.0 \
+#            --index-url https://pypi.jetson-ai-lab.io/jp6/cu126
+#   2. this file, constrained so pip can never replace the Jetson torch:
+#        pip install -r requirements.txt -c <constraints pinning torch/torchvision>
+#   3. gym-pybullet-drones at a pinned commit, without its declared deps:
+#        git checkout 781e4340fd1a83d643ae8f874b9ec0172d0a99d3
+#        pip install --no-deps --ignore-requires-python -e <clone>
+#      (its metadata requires Python>=3.12 and torch>=2.13, but the code runs on
+#      3.10 / torch 2.11, so `pip check` warnings about it are expected; see README)
+#   4. TensorRT 10.3 is symlinked from the JetPack system Python, not pip-installed.
+#
+# The exact frozen environment is in requirements-lock.txt.
+
+# RL / simulation
+stable-baselines3==2.9.2
+gymnasium==1.4.0
+pybullet==3.2.7
+numpy==2.2.6
+scipy==1.15.3
+
+# runtime deps of gym-pybullet-drones (installed explicitly because of --no-deps)
+transforms3d==0.4.2
+control==0.10.2
+pettingzoo==1.27.0
+
+# logging / plotting / config
+matplotlib==3.10.9
+tensorboard==2.21.0
+pyyaml==6.0.4
+
+# export / deployment (onnxruntime from PyPI is CPU-only on aarch64)
+onnx==1.23.2
+onnxruntime==1.23.2
