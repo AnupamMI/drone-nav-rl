@@ -1,0 +1,878 @@
+{
+  "config": {
+    "env_config": "configs/env_easy.yaml",
+    "n_workers": 8,
+    "blocking_margin": 0.3,
+    "seed_sets": {
+      "selection": {
+        "start": 1000000000,
+        "count": 100
+      },
+      "heldout": {
+        "start": 1000001000,
+        "count": 500
+      }
+    },
+    "policies": [
+      {
+        "name": "random",
+        "type": "random",
+        "seed": 0
+      },
+      {
+        "name": "go_to_goal",
+        "type": "go_to_goal",
+        "yaw_gain": 2.0,
+        "align_deg": 30.0
+      },
+      {
+        "name": "potential_field_untuned",
+        "type": "potential_field",
+        "config": "configs/planner_pf_untuned.yaml"
+      },
+      {
+        "name": "potential_field_tuned",
+        "type": "potential_field",
+        "config": "configs/planner_pf.yaml"
+      },
+      {
+        "name": "ppo_v0_best",
+        "type": "ppo",
+        "path": "runs/easy_ppo_seed0/best_model.zip"
+      },
+      {
+        "name": "ppo_v0_final",
+        "type": "ppo",
+        "path": "runs/easy_ppo_seed0/final_model.zip"
+      },
+      {
+        "name": "ppo_stable_best",
+        "type": "ppo",
+        "path": "runs/easy_ppo_s0_stable/best_model.zip"
+      },
+      {
+        "name": "ppo_stable_final",
+        "type": "ppo",
+        "path": "runs/easy_ppo_s0_stable/final_model.zip"
+      }
+    ]
+  },
+  "results": {
+    "random": {
+      "selection": {
+        "all": {
+          "success_rate": 0.0,
+          "collision_rate": 0.46,
+          "out_of_bounds_rate": 0.05,
+          "timeout_rate": 0.49,
+          "n_episodes": 100,
+          "mean_return": -16.99070544699307,
+          "mean_steps": 327.36,
+          "mean_path_length": 9.732349722209236,
+          "mean_path_length_success": NaN,
+          "path_efficiency_success": NaN,
+          "success_ci95": [
+            0.0,
+            0.03699480747600191
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.0,
+          "collision_rate": 0.45161290322580644,
+          "out_of_bounds_rate": 0.0967741935483871,
+          "timeout_rate": 0.45161290322580644,
+          "n_episodes": 31,
+          "mean_return": -17.14683512999143,
+          "mean_steps": 325.16129032258067,
+          "mean_path_length": 9.677817527512344,
+          "mean_path_length_success": NaN,
+          "path_efficiency_success": NaN,
+          "success_ci95": [
+            -1.3877787807814457e-17,
+            0.11025900073475385
+          ]
+        },
+        "clear": {
+          "success_rate": 0.0,
+          "collision_rate": 0.463768115942029,
+          "out_of_bounds_rate": 0.028985507246376812,
+          "timeout_rate": 0.5072463768115942,
+          "n_episodes": 69,
+          "mean_return": -16.920560227095248,
+          "mean_steps": 328.3478260869565,
+          "mean_path_length": 9.756849693739724,
+          "mean_path_length_success": NaN,
+          "path_efficiency_success": NaN,
+          "success_ci95": [
+            0.0,
+            0.05273909414400562
+          ]
+        }
+      },
+      "heldout": {
+        "all": {
+          "success_rate": 0.0,
+          "collision_rate": 0.484,
+          "out_of_bounds_rate": 0.08,
+          "timeout_rate": 0.436,
+          "n_episodes": 500,
+          "mean_return": -17.89248867026847,
+          "mean_steps": 332.576,
+          "mean_path_length": 9.569047597117558,
+          "mean_path_length_success": NaN,
+          "path_efficiency_success": NaN,
+          "success_ci95": [
+            0.0,
+            0.007624618530903363
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.0,
+          "collision_rate": 0.4418604651162791,
+          "out_of_bounds_rate": 0.12403100775193798,
+          "timeout_rate": 0.43410852713178294,
+          "n_episodes": 129,
+          "mean_return": -17.546677074256188,
+          "mean_steps": 323.1007751937984,
+          "mean_path_length": 9.16291252691616,
+          "mean_path_length_success": NaN,
+          "path_efficiency_success": NaN,
+          "success_ci95": [
+            0.0,
+            0.028918651988533713
+          ]
+        },
+        "clear": {
+          "success_rate": 0.0,
+          "collision_rate": 0.49865229110512127,
+          "out_of_bounds_rate": 0.0646900269541779,
+          "timeout_rate": 0.4366576819407008,
+          "n_episodes": 371,
+          "mean_return": -18.01273043815414,
+          "mean_steps": 335.87061994609167,
+          "mean_path_length": 9.710264373548775,
+          "mean_path_length_success": NaN,
+          "path_efficiency_success": NaN,
+          "success_ci95": [
+            0.0,
+            0.010248595673479145
+          ]
+        }
+      }
+    },
+    "go_to_goal": {
+      "selection": {
+        "all": {
+          "success_rate": 0.82,
+          "collision_rate": 0.18,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 100,
+          "mean_return": 10.038435371371929,
+          "mean_steps": 99.24,
+          "mean_path_length": 4.679173265227409,
+          "mean_path_length_success": 5.048377881166841,
+          "path_efficiency_success": 0.9897202020730509,
+          "success_ci95": [
+            0.7333246397578691,
+            0.8829986834574896
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.41935483870967744,
+          "collision_rate": 0.5806451612903226,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 31,
+          "mean_return": 1.6973231277421432,
+          "mean_steps": 90.35483870967742,
+          "mean_path_length": 4.266197291683695,
+          "mean_path_length_success": 6.0232135211642035,
+          "path_efficiency_success": 0.9899735896453437,
+          "success_ci95": [
+            0.26415303073549257,
+            0.5923403564797902
+          ]
+        },
+        "clear": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 69,
+          "mean_return": 13.785891596770819,
+          "mean_steps": 103.23188405797102,
+          "mean_path_length": 4.8647131953702365,
+          "mean_path_length_success": 4.8647131953702365,
+          "path_efficiency_success": 0.9896724623855176,
+          "success_ci95": [
+            0.9472609058559944,
+            1.0
+          ]
+        }
+      },
+      "heldout": {
+        "all": {
+          "success_rate": 0.846,
+          "collision_rate": 0.154,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 500,
+          "mean_return": 10.683894818650165,
+          "mean_steps": 102.414,
+          "mean_path_length": 4.837456820756593,
+          "mean_path_length_success": 5.204273958843995,
+          "path_efficiency_success": 0.9896442043044569,
+          "success_ci95": [
+            0.8117339597150403,
+            0.8749898042615746
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.40310077519379844,
+          "collision_rate": 0.5968992248062015,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 129,
+          "mean_return": 1.2131309051941546,
+          "mean_steps": 86.24806201550388,
+          "mean_path_length": 4.05755147690852,
+          "mean_path_length_success": 5.886607975652165,
+          "path_efficiency_success": 0.992098455131377,
+          "success_ci95": [
+            0.32244049490705023,
+            0.4893654454008051
+          ]
+        },
+        "clear": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 371,
+          "mean_return": 13.976963672655087,
+          "mean_steps": 108.03504043126685,
+          "mean_path_length": 5.108636845976004,
+          "mean_path_length_success": 5.108636845976004,
+          "path_efficiency_success": 0.9893002122748075,
+          "success_ci95": [
+            0.989751404326521,
+            1.0000000000000002
+          ]
+        }
+      }
+    },
+    "potential_field_untuned": {
+      "selection": {
+        "all": {
+          "success_rate": 0.95,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.05,
+          "n_episodes": 100,
+          "mean_return": 12.99779292413313,
+          "mean_steps": 127.21,
+          "mean_path_length": 5.1115026743082055,
+          "mean_path_length_success": 5.1835245290263945,
+          "path_efficiency_success": 0.9851151436093563,
+          "success_ci95": [
+            0.8882480347279118,
+            0.9784566385436864
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.8387096774193549,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.16129032258064516,
+          "n_episodes": 31,
+          "mean_return": 11.198363160062474,
+          "mean_steps": 183.06451612903226,
+          "mean_path_length": 5.653978215654967,
+          "mean_path_length_success": 6.021457211999652,
+          "path_efficiency_success": 0.9743623344963641,
+          "success_ci95": [
+            0.6736529727502113,
+            0.9290748009456006
+          ]
+        },
+        "clear": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 69,
+          "mean_return": 13.806232383353283,
+          "mean_steps": 102.1159420289855,
+          "mean_path_length": 4.867781778920531,
+          "mean_path_length_success": 4.867781778920531,
+          "path_efficiency_success": 0.9891669267533821,
+          "success_ci95": [
+            0.9472609058559944,
+            1.0
+          ]
+        }
+      },
+      "heldout": {
+        "all": {
+          "success_rate": 0.978,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.022,
+          "n_episodes": 500,
+          "mean_return": 13.577698095855789,
+          "mean_steps": 121.566,
+          "mean_path_length": 5.217542604156031,
+          "mean_path_length_success": 5.277986055587905,
+          "path_efficiency_success": 0.983961286840217,
+          "success_ci95": [
+            0.9610387448516022,
+            0.9876721198328542
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.9147286821705426,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.08527131782945736,
+          "n_episodes": 129,
+          "mean_return": 12.367813279201298,
+          "mean_steps": 163.89147286821705,
+          "mean_path_length": 5.5212639554475205,
+          "mean_path_length_success": 5.800058723366101,
+          "path_efficiency_success": 0.9690070388534243,
+          "success_ci95": [
+            0.8537505978816597,
+            0.9517199776007192
+          ]
+        },
+        "clear": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 371,
+          "mean_return": 13.998385808385247,
+          "mean_steps": 106.84905660377359,
+          "mean_path_length": 5.111935988747401,
+          "mean_path_length_success": 5.111935988747401,
+          "path_efficiency_success": 0.9887176244748302,
+          "success_ci95": [
+            0.989751404326521,
+            1.0000000000000002
+          ]
+        }
+      }
+    },
+    "potential_field_tuned": {
+      "selection": {
+        "all": {
+          "success_rate": 0.97,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.03,
+          "n_episodes": 100,
+          "mean_return": 13.360206313926692,
+          "mean_steps": 130.76,
+          "mean_path_length": 5.150145665623216,
+          "mean_path_length_success": 5.203313696374026,
+          "path_efficiency_success": 0.9853951122397244,
+          "success_ci95": [
+            0.915479219195973,
+            0.9897456617765851
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.9032258064516129,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0967741935483871,
+          "n_episodes": 31,
+          "mean_return": 12.368602796708423,
+          "mean_steps": 194.38709677419354,
+          "mean_path_length": 5.7798928433617425,
+          "mean_path_length_success": 6.031555004649028,
+          "path_efficiency_success": 0.9757198531275301,
+          "success_ci95": [
+            0.7509971000182295,
+            0.966535963905356
+          ]
+        },
+        "clear": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 69,
+          "mean_return": 13.805709343401569,
+          "mean_steps": 102.17391304347827,
+          "mean_path_length": 4.867215774175473,
+          "mean_path_length_success": 4.867215774175473,
+          "path_efficiency_success": 0.9893213043432236,
+          "success_ci95": [
+            0.9472609058559944,
+            1.0
+          ]
+        }
+      },
+      "heldout": {
+        "all": {
+          "success_rate": 0.978,
+          "collision_rate": 0.002,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.02,
+          "n_episodes": 500,
+          "mean_return": 13.560179205852045,
+          "mean_steps": 127.244,
+          "mean_path_length": 5.219557389026928,
+          "mean_path_length_success": 5.258777725578612,
+          "path_efficiency_success": 0.9852348364474706,
+          "success_ci95": [
+            0.9610387448516022,
+            0.9876721198328542
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.9147286821705426,
+          "collision_rate": 0.007751937984496124,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.07751937984496124,
+          "n_episodes": 129,
+          "mean_return": 12.302141638755948,
+          "mean_steps": 185.74418604651163,
+          "mean_path_length": 5.5313872535946365,
+          "mean_path_length_success": 5.722987872950723,
+          "path_efficiency_success": 0.9737706763332175,
+          "success_ci95": [
+            0.8537505978816597,
+            0.9517199776007192
+          ]
+        },
+        "clear": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 371,
+          "mean_return": 13.997610058022925,
+          "mean_steps": 106.90296495956873,
+          "mean_path_length": 5.111131371427913,
+          "mean_path_length_success": 5.111131371427913,
+          "path_efficiency_success": 0.9888811191792277,
+          "success_ci95": [
+            0.989751404326521,
+            1.0000000000000002
+          ]
+        }
+      }
+    },
+    "ppo_v0_best": {
+      "selection": {
+        "all": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 100,
+          "mean_return": 13.976200527351441,
+          "mean_steps": 109.97,
+          "mean_path_length": 5.5108427183851845,
+          "mean_path_length_success": 5.5108427183851845,
+          "path_efficiency_success": 0.9367403647968209,
+          "success_ci95": [
+            0.9630051925239981,
+            0.9999999999999999
+          ]
+        },
+        "blocked": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 31,
+          "mean_return": 14.4252436539618,
+          "mean_steps": 129.70967741935485,
+          "mean_path_length": 6.4837183578575575,
+          "mean_path_length_success": 6.4837183578575575,
+          "path_efficiency_success": 0.9113932974426319,
+          "success_ci95": [
+            0.889740999265246,
+            0.9999999999999999
+          ]
+        },
+        "clear": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 69,
+          "mean_return": 13.77445651394679,
+          "mean_steps": 101.10144927536231,
+          "mean_path_length": 5.073753662970063,
+          "mean_path_length_success": 5.073753662970063,
+          "path_efficiency_success": 0.948128177666094,
+          "success_ci95": [
+            0.9472609058559944,
+            1.0
+          ]
+        }
+      },
+      "heldout": {
+        "all": {
+          "success_rate": 0.984,
+          "collision_rate": 0.014,
+          "out_of_bounds_rate": 0.002,
+          "timeout_rate": 0.0,
+          "n_episodes": 500,
+          "mean_return": 13.646794310977807,
+          "mean_steps": 111.026,
+          "mean_path_length": 5.549831113696134,
+          "mean_path_length_success": 5.571421834861572,
+          "path_efficiency_success": 0.9365792616513939,
+          "success_ci95": [
+            0.9687485245822888,
+            0.9918708446797967
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.937984496124031,
+          "collision_rate": 0.05426356589147287,
+          "out_of_bounds_rate": 0.007751937984496124,
+          "timeout_rate": 0.0,
+          "n_episodes": 129,
+          "mean_return": 12.75846310079119,
+          "mean_steps": 124.3875968992248,
+          "mean_path_length": 6.155163884563386,
+          "mean_path_length_success": 6.282976256301677,
+          "path_efficiency_success": 0.8972383106866645,
+          "success_ci95": [
+            0.8823929248324613,
+            0.9682442249760324
+          ]
+        },
+        "clear": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 371,
+          "mean_return": 13.955674974358061,
+          "mean_steps": 106.38005390835579,
+          "mean_path_length": 5.339351524904016,
+          "mean_path_length_success": 5.339351524904016,
+          "path_efficiency_success": 0.949410137842047,
+          "success_ci95": [
+            0.989751404326521,
+            1.0000000000000002
+          ]
+        }
+      }
+    },
+    "ppo_v0_final": {
+      "selection": {
+        "all": {
+          "success_rate": 0.74,
+          "collision_rate": 0.13,
+          "out_of_bounds_rate": 0.12,
+          "timeout_rate": 0.01,
+          "n_episodes": 100,
+          "mean_return": 7.520154084574649,
+          "mean_steps": 141.72,
+          "mean_path_length": 7.346518124644888,
+          "mean_path_length_success": 6.73518973232439,
+          "path_efficiency_success": 0.8261410941586856,
+          "success_ci95": [
+            0.6462882736813838,
+            0.8159542187301354
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.41935483870967744,
+          "collision_rate": 0.2903225806451613,
+          "out_of_bounds_rate": 0.25806451612903225,
+          "timeout_rate": 0.03225806451612903,
+          "n_episodes": 31,
+          "mean_return": 0.4189480688522043,
+          "mean_steps": 189.83870967741936,
+          "mean_path_length": 9.794993776014655,
+          "mean_path_length_success": 9.257398029168153,
+          "path_efficiency_success": 0.6629733521982776,
+          "success_ci95": [
+            0.26415303073549257,
+            0.5923403564797902
+          ]
+        },
+        "clear": {
+          "success_rate": 0.8840579710144928,
+          "collision_rate": 0.057971014492753624,
+          "out_of_bounds_rate": 0.057971014492753624,
+          "timeout_rate": 0.0,
+          "n_episodes": 69,
+          "mean_return": 10.71055099018908,
+          "mean_steps": 120.10144927536231,
+          "mean_path_length": 6.2464783392468775,
+          "mean_path_length_success": 6.197669931357685,
+          "path_efficiency_success": 0.8609145473633627,
+          "success_ci95": [
+            0.7875404685083913,
+            0.940065734540416
+          ]
+        }
+      },
+      "heldout": {
+        "all": {
+          "success_rate": 0.788,
+          "collision_rate": 0.132,
+          "out_of_bounds_rate": 0.072,
+          "timeout_rate": 0.008,
+          "n_episodes": 500,
+          "mean_return": 8.7960357579476,
+          "mean_steps": 132.134,
+          "mean_path_length": 6.8666216195368195,
+          "mean_path_length_success": 6.631974775314062,
+          "path_efficiency_success": 0.8585182078383641,
+          "success_ci95": [
+            0.7500471496065019,
+            0.8215610701196979
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.43410852713178294,
+          "collision_rate": 0.3875968992248062,
+          "out_of_bounds_rate": 0.16279069767441862,
+          "timeout_rate": 0.015503875968992248,
+          "n_episodes": 129,
+          "mean_return": 0.2736156800256502,
+          "mean_steps": 169.11627906976744,
+          "mean_path_length": 8.712603316257333,
+          "mean_path_length_success": 10.940626638106457,
+          "path_efficiency_success": 0.579422071778616,
+          "success_ci95": [
+            0.35170661678587767,
+            0.5203214226234639
+          ]
+        },
+        "clear": {
+          "success_rate": 0.9110512129380054,
+          "collision_rate": 0.0431266846361186,
+          "out_of_bounds_rate": 0.04043126684636118,
+          "timeout_rate": 0.005390835579514825,
+          "n_episodes": 371,
+          "mean_return": 11.759357024933937,
+          "mean_steps": 119.27493261455525,
+          "mean_path_length": 6.224757363803811,
+          "mean_path_length_success": 5.918115295088104,
+          "path_efficiency_success": 0.9047589877772573,
+          "success_ci95": [
+            0.8777135903971822,
+            0.935963440113839
+          ]
+        }
+      }
+    },
+    "ppo_stable_best": {
+      "selection": {
+        "all": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 100,
+          "mean_return": 14.059998727243892,
+          "mean_steps": 104.1,
+          "mean_path_length": 5.464115197385546,
+          "mean_path_length_success": 5.464115197385546,
+          "path_efficiency_success": 0.9438665835628881,
+          "success_ci95": [
+            0.9630051925239981,
+            0.9999999999999999
+          ]
+        },
+        "blocked": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 31,
+          "mean_return": 14.53890472672168,
+          "mean_steps": 124.25806451612904,
+          "mean_path_length": 6.430554203134863,
+          "mean_path_length_success": 6.430554203134863,
+          "path_efficiency_success": 0.9169693876513948,
+          "success_ci95": [
+            0.889740999265246,
+            0.9999999999999999
+          ]
+        },
+        "clear": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 69,
+          "mean_return": 13.844838060811838,
+          "mean_steps": 95.04347826086956,
+          "mean_path_length": 5.029917962918461,
+          "mean_path_length_success": 5.029917962918461,
+          "path_efficiency_success": 0.9559508310013853,
+          "success_ci95": [
+            0.9472609058559944,
+            1.0
+          ]
+        }
+      },
+      "heldout": {
+        "all": {
+          "success_rate": 0.974,
+          "collision_rate": 0.024,
+          "out_of_bounds_rate": 0.002,
+          "timeout_rate": 0.0,
+          "n_episodes": 500,
+          "mean_return": 13.52803235949506,
+          "mean_steps": 104.908,
+          "mean_path_length": 5.49974783494173,
+          "mean_path_length_success": 5.533573134365758,
+          "path_efficiency_success": 0.9414299017349332,
+          "success_ci95": [
+            0.9560280989556288,
+            0.9847437626770749
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.9147286821705426,
+          "collision_rate": 0.08527131782945736,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 129,
+          "mean_return": 12.456799193764114,
+          "mean_steps": 117.96124031007751,
+          "mean_path_length": 6.098592075290062,
+          "mean_path_length_success": 6.248014711015454,
+          "path_efficiency_success": 0.9019432326860259,
+          "success_ci95": [
+            0.8537505978816597,
+            0.9517199776007192
+          ]
+        },
+        "clear": {
+          "success_rate": 0.9946091644204852,
+          "collision_rate": 0.0026954177897574125,
+          "out_of_bounds_rate": 0.0026954177897574125,
+          "timeout_rate": 0.0,
+          "n_episodes": 371,
+          "mean_return": 13.900509659708787,
+          "mean_steps": 100.36927223719677,
+          "mean_path_length": 5.291524365925734,
+          "mean_path_length_success": 5.305106722320597,
+          "path_efficiency_success": 0.9540570750351258,
+          "success_ci95": [
+            0.9805598077399077,
+            0.9985204224159768
+          ]
+        }
+      }
+    },
+    "ppo_stable_final": {
+      "selection": {
+        "all": {
+          "success_rate": 0.96,
+          "collision_rate": 0.04,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 100,
+          "mean_return": 13.199199648653963,
+          "mean_steps": 102.0,
+          "mean_path_length": 5.351893193781333,
+          "mean_path_length_success": 5.370811152190865,
+          "path_efficiency_success": 0.9499813771815603,
+          "success_ci95": [
+            0.9016278276739262,
+            0.984336949448152
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.8709677419354839,
+          "collision_rate": 0.12903225806451613,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 31,
+          "mean_return": 11.777567301083991,
+          "mean_steps": 117.48387096774194,
+          "mean_path_length": 6.0812480740614525,
+          "mean_path_length_success": 6.2565645010405495,
+          "path_efficiency_success": 0.9312321625454184,
+          "success_ci95": [
+            0.7114724304561464,
+            0.9486579883535524
+          ]
+        },
+        "clear": {
+          "success_rate": 1.0,
+          "collision_rate": 0.0,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 69,
+          "mean_return": 13.837904036692647,
+          "mean_steps": 95.04347826086956,
+          "mean_path_length": 5.0242120156844665,
+          "mean_path_length_success": 5.0242120156844665,
+          "path_efficiency_success": 0.957318026387007,
+          "success_ci95": [
+            0.9472609058559944,
+            1.0
+          ]
+        }
+      },
+      "heldout": {
+        "all": {
+          "success_rate": 0.972,
+          "collision_rate": 0.026,
+          "out_of_bounds_rate": 0.002,
+          "timeout_rate": 0.0,
+          "n_episodes": 500,
+          "mean_return": 13.483307879322947,
+          "mean_steps": 104.806,
+          "mean_path_length": 5.480211855326015,
+          "mean_path_length_success": 5.5004710604340055,
+          "path_efficiency_success": 0.9419089188099039,
+          "success_ci95": [
+            0.9535531794154484,
+            0.9832491806913788
+          ]
+        },
+        "blocked": {
+          "success_rate": 0.9069767441860465,
+          "collision_rate": 0.09302325581395349,
+          "out_of_bounds_rate": 0.0,
+          "timeout_rate": 0.0,
+          "n_episodes": 129,
+          "mean_return": 12.300962062046722,
+          "mean_steps": 116.70542635658914,
+          "mean_path_length": 6.023770464574345,
+          "mean_path_length_success": 6.11466391627817,
+          "path_efficiency_success": 0.903613875695069,
+          "success_ci95": [
+            0.8444297827197439,
+            0.9459852679872635
+          ]
+        },
+        "clear": {
+          "success_rate": 0.9946091644204852,
+          "collision_rate": 0.0026954177897574125,
+          "out_of_bounds_rate": 0.0026954177897574125,
+          "timeout_rate": 0.0,
+          "n_episodes": 371,
+          "mean_return": 13.894420036812527,
+          "mean_steps": 100.66846361185983,
+          "mean_path_length": 5.291211692002471,
+          "mean_path_length_success": 5.305726984190734,
+          "path_efficiency_success": 0.9540512495536322,
+          "success_ci95": [
+            0.9805598077399077,
+            0.9985204224159768
+          ]
+        }
+      }
+    }
+  }
+}
