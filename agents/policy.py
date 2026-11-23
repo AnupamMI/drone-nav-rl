@@ -16,6 +16,8 @@ TensorRT can build. ``DeterministicActor`` is that export graph.
 """
 from __future__ import annotations
 
+import copy
+import io
 from pathlib import Path
 from typing import Sequence
 
@@ -109,13 +111,18 @@ def count_parameters(module: nn.Module) -> int:
     return sum(p.numel() for p in module.parameters())
 
 
-def export_actor_onnx(policy: ActorCriticPolicy, path: str | Path, opset: int = 17) -> Path:
-    """Export the deterministic actor to ONNX with a dynamic batch dimension."""
+def export_actor_onnx(policy: ActorCriticPolicy, path: str | Path | io.BytesIO, opset: int = 17):
+    """Export the deterministic actor to ONNX with a dynamic batch dimension.
+
+    Works on a deep copy, so exporting during training never moves the live
+    (GPU) policy to the CPU. ``path`` may be a file path or a BytesIO buffer.
+    """
     import warnings
 
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    actor = DeterministicActor(policy).to("cpu").eval()
+    if not isinstance(path, io.BytesIO):
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+    actor = copy.deepcopy(DeterministicActor(policy)).to("cpu").eval()
     obs_space = policy.observation_space
     dummy = (
         torch.zeros(1, *obs_space["depth"].shape),
@@ -129,7 +136,7 @@ def export_actor_onnx(policy: ActorCriticPolicy, path: str | Path, opset: int = 
         torch.onnx.export(
             actor,
             dummy,
-            str(path),
+            path if isinstance(path, io.BytesIO) else str(path),
             input_names=list(ONNX_INPUT_NAMES),
             output_names=list(ONNX_OUTPUT_NAMES),
             dynamic_axes={n: {0: "batch"} for n in (*ONNX_INPUT_NAMES, *ONNX_OUTPUT_NAMES)},
@@ -137,3 +144,10 @@ def export_actor_onnx(policy: ActorCriticPolicy, path: str | Path, opset: int = 
             dynamo=False,
         )
     return path
+
+
+def actor_onnx_bytes(policy: ActorCriticPolicy) -> bytes:
+    """Serialised ONNX model of the deterministic actor (for shipping to workers)."""
+    buf = io.BytesIO()
+    export_actor_onnx(policy, buf)
+    return buf.getvalue()

@@ -107,3 +107,31 @@ def test_policy_factory_reproduces_policy():
         np.testing.assert_allclose(act(single), policy.predict(single, deterministic=True)[0], atol=1e-6)
     finally:
         env.close()
+
+
+def test_onnx_policy_factory_matches_sb3_predict():
+    """Eval workers use the ONNX actor; its actions must match SB3's deterministic predict."""
+    import pickle
+
+    from eval.onnx_policy import OnnxPolicyFactory
+
+    policy = _policy(seed=3)
+    factory = pickle.loads(pickle.dumps(OnnxPolicyFactory.from_sb3_policy(policy)))
+    env = DroneNavEnv(load_env_config())
+    try:
+        act = factory(env)
+        for b in range(5):
+            obs = {k: v[0] for k, v in _random_obs(policy.observation_space, 1, seed=10 + b).items()}
+            np.testing.assert_allclose(act(obs), policy.predict(obs, deterministic=True)[0], atol=1e-4)
+    finally:
+        env.close()
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
+def test_export_does_not_move_live_policy():
+    """Exporting mid-training must not move the (GPU) training policy to the CPU."""
+    from agents.policy import actor_onnx_bytes
+
+    policy = _policy().to("cuda")
+    actor_onnx_bytes(policy)
+    assert all(p.device.type == "cuda" for p in policy.parameters())

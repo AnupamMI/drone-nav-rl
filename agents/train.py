@@ -99,9 +99,10 @@ def main(argv: list[str] | None = None) -> None:
     print(f"run: {run_dir}\npolicy parameters: {n_params:,}  device: {model.device}  "
           f"envs: {tcfg.n_envs}  rollout: {p.n_steps * tcfg.n_envs} steps", flush=True)
 
+    eval_cb = NavEvalCallback(env_cfg, tcfg.eval_seeds(), tcfg.eval.freq_steps, tcfg.eval.n_workers, run_dir)
     callbacks = CallbackList([
         TrainStatsCallback(window=tcfg.stats_window),
-        NavEvalCallback(env_cfg, tcfg.eval_seeds(), tcfg.eval.freq_steps, tcfg.eval.n_workers, run_dir),
+        eval_cb,
         CheckpointCallback(save_freq=max(tcfg.checkpoint_freq_steps // tcfg.n_envs, 1),
                            save_path=str(run_dir / "checkpoints"), name_prefix="ppo",
                            save_vecnormalize=tcfg.normalize_reward),
@@ -111,6 +112,7 @@ def main(argv: list[str] | None = None) -> None:
         model.learn(total_timesteps=tcfg.total_timesteps, callback=callbacks, tb_log_name="ppo",
                     progress_bar=False)
     finally:
+        eval_cb.close()
         model.save(run_dir / "final_model.zip")
         if tcfg.normalize_reward:
             venv.save(str(run_dir / "vecnormalize.pkl"))
