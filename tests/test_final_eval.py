@@ -157,3 +157,4 @@ def test_final_eval_config_checks():
         validate(bad)
     lo, hi = wilson(95, 100)
     assert 0.88 < lo < 0.90 and 0.97 < hi < 0.99
+    assert wilson(0, 31)[0] == 0.0 and wilson(31, 31)[1] == pytest.approx(1.0) and wilson(31, 31)[1] <= 1.0

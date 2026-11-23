@@ -6,7 +6,7 @@ Deterministic policies, one episode per seed. Success shown with a 95% Wilson in
 
 | Policy | Success [95% CI] | Collision | OOB | Timeout | Mean steps | Path eff. | Blocked-path success (n=31) | Clear-path success (n=69) |
 |---|---|---|---|---|---|---|---|---|
-| random | 0.0% [0%, 4%] | 46.0% | 5.0% | 49.0% | 327 | nan | 0.0% [-0%, 11%] | 0.0% [0%, 5%] |
+| random | 0.0% [0%, 4%] | 46.0% | 5.0% | 49.0% | 327 | nan | 0.0% [0%, 11%] | 0.0% [0%, 5%] |
 | go_to_goal | 82.0% [73%, 88%] | 18.0% | 0.0% | 0.0% | 99 | 0.99 | 41.9% [26%, 59%] | 100.0% [95%, 100%] |
 | potential_field_untuned | 95.0% [89%, 98%] | 0.0% | 0.0% | 5.0% | 127 | 0.99 | 83.9% [67%, 93%] | 100.0% [95%, 100%] |
 | potential_field_tuned | 97.0% [92%, 99%] | 0.0% | 0.0% | 3.0% | 131 | 0.99 | 90.3% [75%, 97%] | 100.0% [95%, 100%] |
