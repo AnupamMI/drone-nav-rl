@@ -101,6 +101,7 @@ def test_lr_schedule_and_target_kl():
     sched = make_lr_schedule(t.ppo)
     assert isinstance(sched, LinearSchedule)
     assert sched(1.0) == t.ppo.learning_rate and sched(0.5) == t.ppo.learning_rate / 2 and sched(0.0) == 0.0
+    assert sched(-0.0035) == 0.0  # SB3 overshoots total_timesteps by up to one rollout
     assert load_train_config(overrides={"ppo": {"lr_schedule": "constant"}}).ppo.lr_schedule == "constant"
     with pytest.raises(ConfigError):
         load_train_config(overrides={"ppo": {"lr_schedule": "cosine"}})

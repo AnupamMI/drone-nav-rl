@@ -114,7 +114,10 @@ class LinearSchedule:
         self.initial = initial
 
     def __call__(self, progress_remaining: float) -> float:
-        return self.initial * progress_remaining
+        # SB3 trains in whole rollouts, so num_timesteps can overshoot total_timesteps
+        # and progress_remaining goes slightly negative; never return a negative LR
+        # (easy_ppo_s0_stable's last update used -1.06e-6 before this clamp).
+        return self.initial * max(progress_remaining, 0.0)
 
     def __repr__(self) -> str:
         return f"LinearSchedule({self.initial})"
