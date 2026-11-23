@@ -28,6 +28,8 @@ class PPOConfig:
     ent_coef: float
     vf_coef: float
     max_grad_norm: float
+    target_kl: float | None
+    lr_schedule: str
 
 
 @dataclass(frozen=True)
@@ -70,6 +72,10 @@ class TrainConfig:
         if rollout % self.ppo.batch_size != 0:
             raise ConfigError(f"ppo.batch_size ({self.ppo.batch_size}) must divide "
                               f"n_steps * n_envs ({rollout})")
+        if self.ppo.lr_schedule not in ("constant", "linear"):
+            raise ConfigError("ppo.lr_schedule must be constant|linear")
+        if self.ppo.target_kl is not None and self.ppo.target_kl <= 0:
+            raise ConfigError("ppo.target_kl must be > 0 or null")
         if self.n_envs < 1 or self.eval.n_workers < 1:
             raise ConfigError("n_envs and eval.n_workers must be >= 1")
         if (self.seed + 1) * self.train_seed_block > self.eval.seeds_start:
@@ -96,3 +102,23 @@ def load_train_config(path: str | Path | None = None,
     if overrides:
         data = deep_merge(data, overrides)
     return build_dataclass(TrainConfig, data)
+
+
+class LinearSchedule:
+    """SB3 learning-rate schedule: ``initial * progress_remaining`` (1 -> 0 over training).
+
+    A class (not a lambda) so saved models record a readable, picklable schedule.
+    """
+
+    def __init__(self, initial: float):
+        self.initial = initial
+
+    def __call__(self, progress_remaining: float) -> float:
+        return self.initial * progress_remaining
+
+    def __repr__(self) -> str:
+        return f"LinearSchedule({self.initial})"
+
+
+def make_lr_schedule(p: PPOConfig):
+    return LinearSchedule(p.learning_rate) if p.lr_schedule == "linear" else p.learning_rate

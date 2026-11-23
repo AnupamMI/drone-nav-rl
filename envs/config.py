@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import types
 import typing
 from dataclasses import dataclass
 from pathlib import Path
@@ -167,6 +168,12 @@ def build_dataclass(cls: type, data: Any, where: str = "") -> Any:
 
 
 def _coerce(typ: type, val: Any, key: str) -> Any:
+    origin = typing.get_origin(typ)
+    if origin in (typing.Union, types.UnionType):  # Optional[X] written as `X | None`
+        args = [a for a in typing.get_args(typ) if a is not type(None)]
+        if len(args) != 1:
+            raise ConfigError(f"{key}: unsupported union type {typ}")
+        return None if val is None else _coerce(args[0], val, key)
     if typ is bool:
         if not isinstance(val, bool):
             raise ConfigError(f"{key}: expected true/false, got {val!r}")

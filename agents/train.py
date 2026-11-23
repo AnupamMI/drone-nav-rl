@@ -27,7 +27,7 @@ from stable_baselines3.common.utils import set_random_seed
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor, VecNormalize
 
 from agents.callbacks import NavEvalCallback, TrainStatsCallback
-from agents.config import TrainConfig, load_train_config
+from agents.config import TrainConfig, load_train_config, make_lr_schedule
 from agents.policy import count_parameters, make_policy_kwargs
 from agents.wrappers import EpisodeStatsWrapper, SeededResetWrapper
 from envs.config import REPO_ROOT, EnvConfig, load_env_config
@@ -89,9 +89,9 @@ def main(argv: list[str] | None = None) -> None:
     p = tcfg.ppo
     model = PPO(
         "MultiInputPolicy", venv,
-        n_steps=p.n_steps, batch_size=p.batch_size, n_epochs=p.n_epochs, learning_rate=p.learning_rate,
+        n_steps=p.n_steps, batch_size=p.batch_size, n_epochs=p.n_epochs, learning_rate=make_lr_schedule(p),
         gamma=p.gamma, gae_lambda=p.gae_lambda, clip_range=p.clip_range, ent_coef=p.ent_coef,
-        vf_coef=p.vf_coef, max_grad_norm=p.max_grad_norm,
+        vf_coef=p.vf_coef, max_grad_norm=p.max_grad_norm, target_kl=p.target_kl,
         policy_kwargs=make_policy_kwargs(tcfg.policy), tensorboard_log=str(run_dir / "tb"),
         device=tcfg.device, seed=tcfg.seed, verbose=1,
     )

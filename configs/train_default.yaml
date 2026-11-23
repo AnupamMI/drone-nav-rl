@@ -15,13 +15,15 @@ ppo:
   n_steps: 256            # per worker -> 2048-step rollouts: several full easy episodes per update
   batch_size: 512         # 4 minibatches per epoch; big enough for stable GPU gradients
   n_epochs: 10            # SB3/PPO standard; data reuse matters because sim steps are costly
-  learning_rate: 3.0e-4   # Adam default for PPO; constant for a short run
+  learning_rate: 3.0e-4   # initial Adam step size (standard for PPO)
+  lr_schedule: linear     # linear decay to 0 over total_timesteps; damps late-training policy drift
   gamma: 0.99             # ~100-step (5 s at 20 Hz) horizon; dense progress reward carries the rest
   gae_lambda: 0.95        # standard bias/variance trade-off for advantages
   clip_range: 0.2         # standard PPO trust region
   ent_coef: 0.001         # small, keeps action std from collapsing early without driving noise
   vf_coef: 0.5            # SB3 default value-loss weight
   max_grad_norm: 0.5      # SB3 default gradient clipping
+  target_kl: 0.02         # stop an update's epochs once minibatch KL > 1.5 x 0.02 (SB3); null = off
 
 policy:                   # see agents/policy.py; ~0.25M parameters
   cnn_channels: [16, 32, 32]

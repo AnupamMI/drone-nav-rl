@@ -1,0 +1,6 @@
+# Reproduces the PPO settings of run easy_ppo_seed0 (commit 82b8fe0): constant
+# learning rate and no KL early stopping. Everything else is the default.
+#   python -m agents.train --config configs/train_legacy_v0.yaml --run-name <name>
+ppo:
+  lr_schedule: constant
+  target_kl: null

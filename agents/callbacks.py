@@ -42,6 +42,9 @@ class TrainStatsCallback(BaseCallback):
         if self._t_rollout_end is not None:
             # time between the previous rollout's end and this start = the PPO update
             self.logger.record("time/update_s", now - self._t_rollout_end)
+            # SB3 counts one "update" per completed epoch; < n_epochs means target_kl stopped it
+            self.logger.record("train/epochs_completed", self.model._n_updates - self._updates_last)
+        self._updates_last = self.model._n_updates
 
     def _on_step(self) -> bool:
         for info, done in zip(self.locals["infos"], self.locals["dones"]):
