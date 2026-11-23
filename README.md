@@ -25,8 +25,8 @@ to the Jetson and the Jetson returns control commands.
   and a success bonus.
 - **Learning:** PPO (stable-baselines3) with a small CNN feature extractor and a
   curriculum over obstacle density.
-- **Baseline:** a classical planner (artificial potential field or DWA) that uses
-  the same depth observation.
+- **Baseline:** a classical planner (artificial potential field on the depth
+  image) that uses the same observation as the policy.
 - **Deployment:** PyTorch → ONNX → TensorRT (FP32/FP16) on the Orin, measured for
   latency and throughput, then run in a closed sim ↔ Jetson loop.
 
@@ -35,31 +35,114 @@ Simulation is built on
 
 ## Results
 
+All numbers below come from `scripts/final_eval.py`. Every policy runs
+deterministically, one episode per seed, on two disjoint seed sets that never
+overlap the training seeds:
+
+- **selection** (100 seeds, `10⁹ … 10⁹+99`): used during training to pick the best
+  checkpoint, and to tune the planner.
+- **held-out** (500 seeds, `10⁹+1000 … 10⁹+1499`): never used for any choice. These
+  are the numbers to quote.
+
+Success is shown with a 95% Wilson interval. *Blocked path* = an obstacle footprint
+(+0.3 m) intersects the straight start→goal segment. Path efficiency = shortest
+possible path (to the success sphere) / flown path length, over successful
+episodes. All PPO policies were trained with a single seed (0), on the easy stage only.
+
 **Easy stage** ([configs/env_easy.yaml](configs/env_easy.yaml): 0–3 obstacles,
-start and goal at least 3 m apart). The eval set is 100 fixed seeds, disjoint from
-the training seeds, and the policy is evaluated deterministically. Single training
-seed so far.
+start and goal at least 3 m apart). Held-out seeds; 129 of the 500 layouts have a
+blocked straight path.
 
-| Method | Success | Collision | Out of bounds | Timeout | Mean steps | Path efficiency (successful) |
-|---|---|---|---|---|---|---|
-| Random actions | 0% | 46% | 5% | 49% | 327 | – |
-| Fly straight at goal (ignores depth) | 82% | 18% | 0% | 0% | 99 | 0.99 |
-| **PPO, best checkpoint (225k steps)** | **100%** | **0%** | 0% | 0% | 110 | 0.94 |
-| PPO, final checkpoint (500k steps) | 74% | 13% | 12% | 1% | 142 | 0.83 |
-| Potential field / DWA | TBD | TBD | TBD | TBD | TBD | TBD |
+| Method | Success [95% CI] | Collision | Out of bounds | Timeout | Mean steps | Path eff. | Blocked-path success (n=129) |
+|---|---|---|---|---|---|---|---|
+| Random actions | 0.0% [0, 1] | 48.4% | 8.0% | 43.6% | 333 | – | 0.0% [0, 3] |
+| Fly straight at goal (ignores depth) | 84.6% [81, 87] | 15.4% | 0% | 0% | 102 | 0.99 | 40.3% [32, 49] |
+| Potential field, untuned gains | 97.8% [96, 99] | 0% | 0% | 2.2% | 122 | 0.98 | 91.5% [85, 95] |
+| Potential field, tuned gains | 97.8% [96, 99] | 0.2% | 0% | 2.0% | 127 | 0.99 | 91.5% [85, 95] |
+| PPO v0, best checkpoint (225k) | 98.4% [97, 99] | 1.4% | 0.2% | 0% | 111 | 0.94 | 93.8% [88, 97] |
+| PPO v0, final (500k) | 78.8% [75, 82] | 13.2% | 7.2% | 0.8% | 132 | 0.86 | 43.4% [35, 52] |
+| **PPO stable, best checkpoint (425k)** | **97.4% [96, 98]** | 2.4% | 0.2% | 0% | 105 | 0.94 | 91.5% [85, 95] |
+| **PPO stable, final (500k)** | **97.2% [95, 98]** | 2.6% | 0.2% | 0% | 105 | 0.94 | 90.7% [84, 95] |
 
-Path efficiency = shortest possible path (to the success sphere) / flown path length.
-31 of the 100 eval layouts have an obstacle within 0.3 m of the straight start-goal
-line. The best PPO checkpoint succeeds on all 31, and the straight-line baseline
-fails 18 of them, so the policy does use the depth image to avoid obstacles.
+On the easy stage the tuned planner and the stable PPO policy are statistically
+tied. They fail differently: the planner times out (it stalls in local minima),
+while PPO collides. Selection bias is visible: both PPO best checkpoints scored 100%
+on the 100 seeds used to pick them, and 97.4–98.4% on held-out seeds.
 
-**Known issue: the policy degrades after its peak.** Eval success went from 100% at
-225k steps down to ~70–75% by 500k, with collisions rising. Over the same period
-PPO's `approx_kl` grew from ~0.02 to ~0.08 and `clip_fraction` from ~0.15 to
-0.3–0.39. See [results/easy_ppo_seed0/](results/easy_ppo_seed0/) for the learning
-curve and trajectories. Training is being stabilised before the harder stages.
+**Default env, out of distribution for PPO** ([configs/env_default.yaml](configs/env_default.yaml):
+8–16 obstacles, start and goal at least 6 m apart, 30 s limit). The PPO policies
+never saw this density in training. Held-out seeds; 471 of the 500 layouts have a
+blocked straight path.
 
-![learning curve](results/easy_ppo_seed0/learning_curve.png)
+| Method | Success [95% CI] | Collision | Out of bounds | Timeout | Mean steps | Path eff. | Blocked-path success (n=471) |
+|---|---|---|---|---|---|---|---|
+| Random actions | 0.0% [0, 1] | 78.2% | 14.6% | 7.2% | 376 | – | 0.0% [0, 1] |
+| Fly straight at goal (ignores depth) | 23.2% [20, 27] | 76.8% | 0% | 0% | 81 | 0.99 | 18.5% [15, 22] |
+| Potential field, untuned gains | 69.4% [65, 73] | 6.4% | 0% | 24.2% | 304 | 0.96 | 67.7% [63, 72] |
+| Potential field, tuned gains | 85.6% [82, 88] | 2.2% | 0% | 12.2% | 282 | 0.97 | 84.7% [81, 88] |
+| PPO v0, best checkpoint (225k) | 75.0% [71, 79] | 18.0% | 6.0% | 1.0% | 150 | 0.86 | 73.7% [70, 77] |
+| PPO v0, final (500k) | 10.6% [8, 14] | 71.2% | 18.2% | 0% | 163 | 0.50 | 9.8% [7, 13] |
+| **PPO stable, best checkpoint (425k)** | **88.6% [86, 91]** | 8.4% | 2.6% | 0.4% | 170 | 0.85 | 88.3% [85, 91] |
+| **PPO stable, final (500k)** | **89.2% [86, 92]** | 8.2% | 2.6% | 0% | 165 | 0.85 | 89.0% [86, 91] |
+
+Trained only on 0–3 obstacles, the stable PPO policy still reaches 89% at 8–16
+obstacles. That is level with the tuned planner (the intervals overlap), and it
+needs ~40% fewer steps. Its failures are collisions (8%) and leaving the arena (3%),
+which is what training on denser scenes has to fix. The unstable v0 final policy
+collapses to 11%.
+
+Full tables, including the selection seeds and the clear-path subset:
+[results/final_eval/env_easy/summary.md](results/final_eval/env_easy/summary.md),
+[results/final_eval/env_default/summary.md](results/final_eval/env_default/summary.md)
+(per-episode rows in `episodes.csv`).
+
+### Planner tuning
+
+`scripts/tune_planner.py` runs an 18-config grid on the planner gains: repulsion
+gain {0.5, 1.5, 4}, influence distance {1.5, 2, 2.5} m, lateral gain {0.3, 0.6}.
+It runs on the **selection seeds only**, separately for each env. Both envs picked
+the same config (gain 0.5, influence 2.5 m, lateral gain 0.6), which is now in
+[configs/planner_pf.yaml](configs/planner_pf.yaml). The untuned defaults are kept in
+`planner_pf_untuned.yaml`.
+
+| Env | Untuned (selection) | Tuned (selection) | Untuned (held-out) | Tuned (held-out) | Grid range (selection) |
+|---|---|---|---|---|---|
+| easy | 95% | 97% | 97.8% | 97.8% | 92–97% |
+| default | 73% | 86% | 69.4% | 85.6% | 30–86% |
+
+Tuning matters only in clutter, and the gain carries over to held-out seeds. The
+winning repulsion gain is the lowest value in the grid, so lower gains are
+untested. Full tables: `results/final_eval/planner_tuning_env_{easy,default}.csv`.
+
+### Training stability: KL early stop and learning-rate decay
+
+The first run (`easy_ppo_seed0`: constant LR 3e-4, no KL limit) peaked at 100%
+eval success at 225k steps, then slid to 74% by 500k. The only change in
+`easy_ppo_s0_stable` was `target_kl: 0.02` and a learning rate decaying linearly
+to 0 (same seed, env, steps, n_envs, rollout and batch size). Numbers from
+TensorBoard, over updates after 225k steps:
+
+| | v0 (constant LR) | stable (target_kl 0.02, linear LR) |
+|---|---|---|
+| approx_kl max / mean | 0.169 / 0.082 | 0.030 / 0.012 |
+| Updates with approx_kl > 0.03 | 135 of 137 | 2 of 137 (max 0.0304) |
+| clip_fraction max / mean | 0.452 / 0.322 | 0.227 / 0.095 |
+| Action std at 500k | 0.340 | 0.462 |
+| Eval success (selection seeds), best → final | 100% → 74% | 100% → 96% |
+| Held-out success, best / final checkpoint | 98.4% / 78.8% | 97.4% / 97.2% |
+
+The success criteria set beforehand were approx_kl below ~0.03, eval success at
+or above 95% from ~225k through 500k, and the final checkpoint close to the best.
+Two were met (maximum KL 0.0304). The third missed by one eval point: 93% at 250k;
+every eval from 275k on was at least 95%. Early stopping fired in 13 of the 244
+updates, all before 350k steps. After that the decayed learning rate alone kept the
+KL low.
+
+SB3 trains in whole rollouts, so the run overshoots `total_timesteps` slightly. The
+linear schedule then went negative, and the last update used LR −1.06e-6. The
+schedule is now clamped at 0.
+
+![PPO diagnostics: v0 vs stable](results/easy_ppo_s0_stable/ppo_diagnostics.png)
 
 ## Setup
 
@@ -168,7 +251,10 @@ and the code has no built-in defaults.
 
 - **PPO (stable-baselines3):** 8 `SubprocVecEnv` CPU workers. The network and the
   PPO updates run on the Orin's GPU. Rollouts are 2048 steps, with batch 512,
-  10 epochs, learning rate 3e-4, γ = 0.99, λ = 0.95, clip 0.2, entropy coefficient 0.001.
+  10 epochs, learning rate 3e-4 decaying linearly to 0, `target_kl` 0.02 (SB3 stops an
+  update's epochs early once KL exceeds 1.5 × 0.02), γ = 0.99, λ = 0.95, clip 0.2,
+  entropy coefficient 0.001. [configs/train_legacy_v0.yaml](configs/train_legacy_v0.yaml)
+  reproduces the first run (constant LR, no KL limit).
 - **Policy ([agents/policy.py](agents/policy.py), 233k parameters):**
   - Depth: 3× (Conv → ReLU) → Linear(128).
   - State: MLP(64, 64).
@@ -217,7 +303,11 @@ grep '^\[eval\]' runs/easy_ppo_seed0.log                       # one line per ev
 tensorboard --logdir runs/ --bind_all                          # then open http://<orin-ip>:6006
 python scripts/plot_run.py runs/easy_ppo_seed0                 # learning curve + eval trajectories -> results/
 
-python -m eval.evaluate --config configs/eval.yaml             # PPO vs classical baseline (step 4)
+python scripts/tune_planner.py --env configs/env_easy.yaml      # planner gain grid on selection seeds
+python scripts/final_eval.py --env configs/env_easy.yaml       # all policies, selection + held-out seeds
+python scripts/final_eval.py --env configs/env_default.yaml    #   -> results/final_eval/<env>/summary.md
+python scripts/plot_ppo_diagnostics.py runs/easy_ppo_s0_stable runs/easy_ppo_seed0 \
+    --out results/easy_ppo_s0_stable/ppo_diagnostics.png       # KL / clip / std / LR panels
 python -m deploy.export_onnx  && python -m deploy.build_trt    # export + TensorRT engine
 python -m deploy.benchmark                                     # latency on the Orin
 ```
@@ -227,7 +317,7 @@ python -m deploy.benchmark                                     # latency on the 
 ```
 envs/        Gymnasium env on gym-pybullet-drones, random obstacle generator, depth sensor
 agents/      PPO training, policy network (CNN feature extractor), curriculum
-baselines/   classical planner (potential field / DWA)
+baselines/   go-to-goal, random, depth potential-field planner
 eval/        success / collision rate, path length, plots
 deploy/      ONNX export, TensorRT engine build, Jetson inference
 hil/         simulator <-> Jetson client/server (hardware-in-the-loop)
@@ -285,7 +375,8 @@ from shared CPU and memory resources.
 |---|---|
 | Env only (8 workers, random actions) | 764 |
 | PPO iteration (rollout + update) | 205–215 |
-| End-to-end over 500k steps (including 21 fixed-seed evals) | 169 (49.5 min) |
+| End-to-end over 500k steps (including 21 fixed-seed evals), v0 run | 169 (49.5 min) |
+| End-to-end over 500k steps (including 21 fixed-seed evals), stable run | 160 (52.3 min) |
 
 Each 2048-step iteration takes about 7.3 s for the rollout and 2.3 s for the PPO
 update. The rollout is dominated by the per-step GPU policy forward pass:
