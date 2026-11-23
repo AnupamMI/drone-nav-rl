@@ -13,7 +13,8 @@ seed_sets:
 policies:
   - {name: random, type: random, seed: 0}
   - {name: go_to_goal, type: go_to_goal, yaw_gain: 2.0, align_deg: 30.0}
-  - {name: potential_field, type: potential_field, config: configs/planner_pf.yaml}
+  - {name: potential_field_untuned, type: potential_field, config: configs/planner_pf_untuned.yaml}
+  - {name: potential_field_tuned, type: potential_field, config: configs/planner_pf.yaml}
   - {name: ppo_v0_best, type: ppo, path: runs/easy_ppo_seed0/best_model.zip}
   - {name: ppo_v0_final, type: ppo, path: runs/easy_ppo_seed0/final_model.zip}
   - {name: ppo_stable_best, type: ppo, path: runs/easy_ppo_s0_stable/best_model.zip}
