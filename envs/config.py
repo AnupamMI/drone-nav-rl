@@ -140,7 +140,7 @@ def deep_merge(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str
     return out
 
 
-def _build(cls: type, data: Any, where: str) -> Any:
+def build_dataclass(cls: type, data: Any, where: str = "") -> Any:
     """Build dataclass ``cls`` from a mapping, strictly (no missing / extra keys)."""
     if not isinstance(data, Mapping):
         raise ConfigError(f"{where or 'config'}: expected a mapping, got {type(data).__name__}")
@@ -155,7 +155,7 @@ def _build(cls: type, data: Any, where: str) -> Any:
     for name in names:
         typ, val, key = hints[name], data[name], f"{where}.{name}" if where else name
         if dataclasses.is_dataclass(typ):
-            kwargs[name] = _build(typ, val, key)
+            kwargs[name] = build_dataclass(typ, val, key)
         elif typing.get_origin(typ) is tuple:
             args = typing.get_args(typ)
             if not isinstance(val, (list, tuple)) or len(val) != len(args):
@@ -244,4 +244,4 @@ def load_env_config(
         data = deep_merge(data, user)
     if overrides:
         data = deep_merge(data, overrides)
-    return _build(EnvConfig, data, "")
+    return build_dataclass(EnvConfig, data)

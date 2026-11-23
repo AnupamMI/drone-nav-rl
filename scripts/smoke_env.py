@@ -21,47 +21,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
-from matplotlib import patches  # noqa: E402
 
 from envs.config import load_env_config  # noqa: E402
 from envs.nav_env import REWARD_TERMS, DroneNavEnv  # noqa: E402
-
-REASON_COLORS = {"success": "tab:green", "collision": "tab:red", "out_of_bounds": "tab:orange",
-                 "timeout": "tab:gray"}
-
-
-def plot_top_down(cfg, layout, path_xy, reason, out_file: Path, title: str) -> None:
-    fig, ax = plt.subplots(figsize=(6, 6))
-    hx, hy = np.asarray(cfg.arena.size_xy) / 2
-    ax.add_patch(patches.Rectangle((-hx, -hy), 2 * hx, 2 * hy, fill=False, lw=1.5, ec="black"))
-    for ob in layout.obstacles:
-        cx, cy = ob.center[:2]
-        if ob.kind == "box":
-            w, h = 2 * ob.half_extents[:2]
-            rect = patches.Rectangle((cx - w / 2, cy - h / 2), w, h, angle=np.rad2deg(ob.yaw),
-                                     rotation_point="center", fc="0.55", ec="0.25")
-            ax.add_patch(rect)
-        else:
-            ax.add_patch(patches.Circle((cx, cy), ob.half_extents[0], fc="0.55", ec="0.25"))
-    ax.add_patch(patches.Circle(layout.goal[:2], cfg.task.success_radius, fc="none", ec="tab:green", ls="--"))
-    for pt, clear in ((layout.start, cfg.obstacles.start_clear_radius), (layout.goal, cfg.obstacles.goal_clear_radius)):
-        ax.add_patch(patches.Circle(pt[:2], clear, fc="none", ec="0.7", ls=":"))
-    ax.plot(path_xy[:, 0], path_xy[:, 1], color=REASON_COLORS.get(reason, "tab:blue"), lw=1.8, label=f"path ({reason})")
-    ax.plot(*layout.start[:2], "o", color="tab:blue", ms=8, label="start")
-    ax.plot(*layout.goal[:2], "*", color="tab:green", ms=14, label="goal")
-    ax.arrow(*layout.start[:2], 0.8 * np.cos(layout.start_yaw), 0.8 * np.sin(layout.start_yaw),
-             width=0.03, color="tab:blue")
-    ax.set_xlim(-hx - 0.5, hx + 0.5)
-    ax.set_ylim(-hy - 0.5, hy + 0.5)
-    ax.set_aspect("equal")
-    ax.set_xlabel("x [m]")
-    ax.set_ylabel("y [m]")
-    ax.set_title(title)
-    ax.legend(loc="upper right", fontsize=8)
-    fig.tight_layout()
-    fig.savefig(out_file, dpi=120)
-    plt.close(fig)
-
+from eval.plots import plot_top_down  # noqa: E402
 
 def save_depth_frames(frames: list[np.ndarray], steps: list[int], max_range: float, out_file: Path) -> None:
     fig, axes = plt.subplots(1, len(frames), figsize=(2.6 * len(frames), 2.9))

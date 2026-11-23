@@ -1,0 +1,40 @@
+# PPO training config for agents/train.py. All keys are required (strict loader).
+# A run-specific YAML may override any subset of these keys.
+
+env_config: configs/env_easy.yaml   # env YAML (merged onto env_default.yaml) for train AND eval
+seed: 0                   # seeds torch / SB3 and the training-episode seed block
+n_envs: 8                 # SubprocVecEnv workers; 8 was the throughput sweet spot (step 2)
+total_timesteps: 500000   # env steps across all workers
+device: cuda              # PPO network + updates on the Orin GPU; envs run on CPU workers
+normalize_reward: true    # VecNormalize(norm_obs=False, norm_reward=True); see README
+train_seed_block: 1000000 # training episode seeds are seed*block + worker + n_envs*k
+checkpoint_freq_steps: 50000  # save a checkpoint every this many env steps
+stats_window: 100         # rolling window (episodes) for training success/termination rates
+
+ppo:
+  n_steps: 256            # per worker -> 2048-step rollouts: several full easy episodes per update
+  batch_size: 512         # 4 minibatches per epoch; big enough for stable GPU gradients
+  n_epochs: 10            # SB3/PPO standard; data reuse matters because sim steps are costly
+  learning_rate: 3.0e-4   # Adam default for PPO; constant for a short run
+  gamma: 0.99             # ~100-step (5 s at 20 Hz) horizon; dense progress reward carries the rest
+  gae_lambda: 0.95        # standard bias/variance trade-off for advantages
+  clip_range: 0.2         # standard PPO trust region
+  ent_coef: 0.001         # small, keeps action std from collapsing early without driving noise
+  vf_coef: 0.5            # SB3 default value-loss weight
+  max_grad_norm: 0.5      # SB3 default gradient clipping
+
+policy:                   # see agents/policy.py; ~0.25M parameters
+  cnn_channels: [16, 32, 32]
+  cnn_kernels: [5, 3, 3]
+  cnn_strides: [2, 2, 2]  # 64x64 -> 30 -> 14 -> 6
+  cnn_out_dim: 128
+  state_hidden: [64, 64]
+  pi_hidden: [128, 64]
+  vf_hidden: [128, 64]
+  log_std_init: -0.5      # initial action std ~0.6 instead of 1.0 (actions live in [-1, 1])
+
+eval:
+  freq_steps: 25000       # evaluate every this many env steps
+  seeds_start: 1000000000 # eval seeds [start, start + n_episodes), disjoint from training
+  n_episodes: 100         # fixed eval set; 100 episodes -> ~+/-5% on success rate
+  n_workers: 8            # parallel CPU eval processes (training workers are idle meanwhile)

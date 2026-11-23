@@ -1,0 +1,11 @@
+# EASY curriculum stage: few obstacles and closer goals.
+# Overrides configs/env_default.yaml (deep-merged); only changed keys are listed.
+
+sim:
+  max_episode_s: 20.0         # goals are closer, so less time is needed
+
+task:
+  min_start_goal_dist: 3.0    # default 6.0
+
+obstacles:
+  count_range: [0, 3]         # default [8, 16]
