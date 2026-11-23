@@ -37,3 +37,6 @@ pyyaml==6.0.4
 # export / deployment (onnxruntime from PyPI is CPU-only on aarch64)
 onnx==1.23.2
 onnxruntime==1.23.2
+
+# testing
+pytest==9.2.0

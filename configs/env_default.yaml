@@ -1,0 +1,80 @@
+# Default configuration for envs.nav_env.DroneNavEnv.
+#
+# This file is the single source of truth for env parameters: the code has no
+# built-in defaults. Other configs override a subset of these keys, which are
+# deep-merged by envs.config.load_env_config(). Unknown or missing keys are errors.
+#
+# Units: metres, seconds, radians unless a key says *_deg. Frames: world is z-up;
+# "body" means the yaw-aligned (gravity-aligned) body frame: x forward, y left, z up.
+
+seed: 0                       # default seed used by scripts (reset(seed=...) overrides)
+
+sim:
+  drone_model: cf2x           # gym_pybullet_drones DroneModel value
+  pyb_freq: 240               # physics rate [Hz]
+  pid_freq: 120               # inner velocity-PID rate [Hz], must divide pyb_freq.
+                              # 120 tracks as well as 240 at half the (Python) cost;
+                              # 60 Hz degrades yaw tracking ~5x (measured in step 2).
+  policy_freq: 20             # agent action rate [Hz], must divide pid_freq
+  max_episode_s: 30.0         # episode truncated after this much sim time
+
+arena:
+  size_xy: [10.0, 10.0]       # arena spans [-x/2, x/2] x [-y/2, y/2]
+  height: 3.0                 # flying above this is out of bounds
+  margin: 0.5                 # start / goal / obstacles keep this far from the edge
+
+task:
+  start_z_range: [1.0, 1.5]   # drone starts hovering at this altitude
+  goal_z_range: [0.8, 2.0]
+  min_start_goal_dist: 6.0    # horizontal distance between start and goal
+  success_radius: 0.5         # 3D distance to goal that counts as success
+  start_yaw: toward_goal      # "toward_goal" | "random"
+  start_yaw_noise_deg: 30.0   # uniform +/- noise added to the toward_goal heading
+  max_sample_attempts: 1000   # rejection-sampling budget for start/goal
+
+obstacles:
+  count_range: [8, 16]        # number of obstacles, sampled uniformly (inclusive)
+  box_fraction: 0.5           # probability an obstacle is a box (else a cylinder)
+  box_half_extent_range: [0.2, 0.6]    # box half-width in x and y (sampled per axis)
+  cylinder_radius_range: [0.15, 0.4]
+  height_range: [1.5, 3.0]    # floor-standing obstacles, full height
+  min_gap: 0.6                # min horizontal clearance between any two obstacles
+  start_clear_radius: 1.0     # no obstacle footprint within this radius of start (xy)
+  goal_clear_radius: 1.0      # ... and of the goal
+  path_bias: 0.5              # fraction of obstacles placed near the start-goal line
+  path_bias_std: 1.0          # lateral std of those obstacles around the line [m]
+  max_place_attempts: 50      # per obstacle; it is dropped if no valid spot is found
+
+camera:
+  width: 64
+  height: 64
+  fov_deg: 90.0               # vertical field of view (aspect = width / height)
+  near: 0.05                  # near clip plane [m]
+  max_range: 5.0              # far clip plane; depth is normalised by this to [0, 1]
+  mount_offset: [0.05, 0.0, 0.0]   # camera position in the body frame [m]
+  mount_pitch_deg: 0.0        # positive tilts the camera down
+  shadow: false               # shadows only affect RGB; off is ~2x faster
+  frame_stack: 1              # observation stacks the last k depth frames
+  noise_std_base: 0.0         # Gaussian depth noise: std = base + quad * z^2 [m]
+  noise_std_quad: 0.0
+  dropout_prob: 0.0           # per-pixel probability of an invalid reading
+  dropout_value: 0.0          # normalised value written to dropped pixels
+
+action:                       # normalised action [-1, 1]^4 is scaled by these
+  max_vel_forward: 1.0        # body x [m/s]
+  max_vel_lateral: 0.5        # body y [m/s]
+  max_vel_vertical: 0.5       # z [m/s]
+  max_yaw_rate: 1.0           # [rad/s]
+
+observation:                  # state vector scaling (state = raw / scale)
+  goal_scale: 10.0            # goal vector in body frame [m]
+  vel_scale: 1.0              # velocity in body frame [m/s]
+  yaw_rate_scale: 1.0         # [rad/s]
+
+reward:
+  progress: 1.0               # x (previous distance - current distance) [per m]
+  time: 0.01                  # subtracted every policy step
+  smoothness: 0.01            # x squared norm of (action - previous action)
+  collision: 10.0             # subtracted on contact with an obstacle or the ground
+  out_of_bounds: 10.0         # subtracted when leaving the arena
+  success: 10.0               # added on reaching the goal

@@ -1,0 +1,9 @@
+vec_env,num_envs,env_steps_per_s,speedup_vs_single
+DummyVecEnv,1,147.3,1.00
+SubprocVecEnv,1,140.7,0.96
+SubprocVecEnv,2,258.0,1.75
+SubprocVecEnv,4,465.9,3.16
+SubprocVecEnv,6,639.2,4.34
+SubprocVecEnv,8,764.1,5.19
+SubprocVecEnv,10,802.3,5.45
+SubprocVecEnv,12,715.0,4.85

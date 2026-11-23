@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "drone-nav-rl"
+version = "0.1.0"
+description = "Depth-based drone obstacle-avoidance navigation with PPO, deployed on Jetson AGX Orin"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Anupam Mishra" }]
+# Dependencies are managed by requirements.txt + scripts/setup_jetson.sh (Jetson torch).
+
+[tool.setuptools.packages.find]
+include = ["envs*", "agents*", "baselines*", "eval*", "deploy*", "hil*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = [
+    # gym-pybullet-drones' Box spaces use float64 bounds
+    "ignore:.*precision lowered by casting to float32.*:UserWarning",
+]

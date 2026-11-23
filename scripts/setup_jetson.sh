@@ -152,8 +152,12 @@ else
   done
 fi
 
-# ---- 7. verify ---------------------------------------------------------------
-step "7. Verify"
+# ---- 7. this repo as an editable package -------------------------------------
+step "7. Install drone-nav-rl itself (editable, so envs/ agents/ ... are importable)"
+run "${PIP[@]}" install --no-deps -e "$REPO_ROOT"
+
+# ---- 8. verify ---------------------------------------------------------------
+step "8. Verify"
 if [[ $SKIP_CHECK -eq 1 ]]; then
   info "skipped (--skip-check)"
 else
