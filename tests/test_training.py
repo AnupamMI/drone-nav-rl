@@ -113,3 +113,12 @@ def test_lr_schedule_and_target_kl():
         load_train_config(overrides={"ppo": {"lr_schedule": "cosine"}})
     with pytest.raises(ConfigError):
         load_train_config(overrides={"ppo": {"target_kl": "0.02"}})
+
+
+def test_parse_sets():
+    from agents.train import parse_sets
+
+    assert parse_sets(["curriculum.stage_starts=[0,2000,4000]", "eval.freq_steps=2000", "total_timesteps=6000"]) == \
+        {"curriculum": {"stage_starts": [0, 2000, 4000]}, "eval": {"freq_steps": 2000}, "total_timesteps": 6000}
+    with pytest.raises(SystemExit):
+        parse_sets(["novalue"])

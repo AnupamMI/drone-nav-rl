@@ -128,12 +128,30 @@ def truncate_csv(path: Path, max_timesteps: int) -> int:
     return len(rows) - len(keep)
 
 
+def parse_sets(items: list[str]) -> dict:
+    """``["a.b=1", "c=[1,2]"]`` -> ``{"a": {"b": 1}, "c": [1, 2]}`` (values parsed as YAML)."""
+    out: dict = {}
+    for item in items:
+        key, sep, val = item.partition("=")
+        if not sep or not key:
+            sys.exit(f"--set expects KEY=VALUE, got {item!r}")
+        d = out
+        *parents, leaf = key.split(".")
+        for k in parents:
+            d = d.setdefault(k, {})
+        d[leaf] = yaml.safe_load(val)
+    return out
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Train PPO on DroneNavEnv")
     ap.add_argument("--config", default=None, help="train YAML merged onto configs/train_default.yaml")
     ap.add_argument("--run-name", default=None, help="default: <env>_<timestamp>")
     ap.add_argument("--runs-dir", default=str(REPO_ROOT / "runs"))
     ap.add_argument("--total-timesteps", type=int, default=None, help="override total_timesteps")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                    help="override one train-config key, dotted path, YAML value "
+                         "(e.g. --set curriculum.stage_starts=[0,2000,4000]); repeatable")
     ap.add_argument("--resume", action="store_true",
                     help="continue runs/<run-name> from its latest checkpoint, with its saved config")
     ap.add_argument("--debug-kill-after-step", type=int, default=None, help=argparse.SUPPRESS)  # tests only
@@ -142,8 +160,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.resume:
         if not args.run_name:
             sys.exit("--resume needs --run-name")
-        if args.config or args.total_timesteps:
-            sys.exit("--resume uses the run's saved config.yaml; --config / --total-timesteps are not allowed "
+        if args.config or args.total_timesteps or args.set:
+            sys.exit("--resume uses the run's saved config.yaml; --config / --total-timesteps / --set are not allowed "
                      "(changing total_timesteps would change the LR schedule)")
         run_dir = Path(args.runs_dir) / args.run_name
         if (run_dir / "train_done.txt").exists():
@@ -160,7 +178,9 @@ def main(argv: list[str] | None = None) -> None:
         if g["diff"]:
             (run_dir / f"git_diff_resume_{state['num_timesteps']}.patch").write_text(g["diff"] + "\n")
     else:
-        overrides = {"total_timesteps": args.total_timesteps} if args.total_timesteps else None
+        overrides = parse_sets(args.set)
+        if args.total_timesteps:
+            overrides["total_timesteps"] = args.total_timesteps
         tcfg = load_train_config(args.config, overrides)
         env_cfg, stage_cfgs, eval_envs = resolve_envs(tcfg)
         name = args.run_name or f"{tcfg.env_config_path.stem}_{datetime.now():%Y%m%d_%H%M%S}"
