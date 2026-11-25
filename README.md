@@ -1,15 +1,15 @@
 # drone-nav-rl
 
 Depth-based obstacle-avoidance navigation for a quadrotor with deep reinforcement
-learning. A PPO policy is trained in simulation, compared against a classical
-planner, then exported to ONNX / TensorRT and benchmarked on an NVIDIA Jetson AGX
-Orin, including a hardware-in-the-loop setup where the simulator streams sensor data
-to the Jetson and the Jetson returns control commands.
+learning. A PPO policy is trained in simulation and compared against a classical
+planner. Planned next: export to ONNX / TensorRT, benchmarking on an NVIDIA Jetson AGX
+Orin, and a hardware-in-the-loop setup where the simulator streams sensor data to the
+Jetson and the Jetson returns control commands.
 
-> **Status:** work in progress. Environment setup is done; the simulator
-> environment, training and deployment are being built step by step. Every number
-> in this README comes from a real run, and cells still marked *TBD* have not been
-> measured yet.
+> **Status: Work in progress: training and evaluation results are final for seed 0;
+> seed 1, TensorRT benchmark and demo are pending.** Every number in this README
+> comes from a real run. Cells marked *TBD* have not been measured yet, and nothing
+> unmeasured is claimed.
 
 **Hardware:** Jetson AGX Orin, JetPack 6, L4T R36.4.7, CUDA 12.6, TensorRT 10.3
 (power mode MAXN).
@@ -27,8 +27,10 @@ to the Jetson and the Jetson returns control commands.
   curriculum over obstacle density.
 - **Baseline:** a classical planner (artificial potential field on the depth
   image) that uses the same observation as the policy.
-- **Deployment:** PyTorch → ONNX → TensorRT (FP32/FP16) on the Orin, measured for
-  latency and throughput, then run in a closed sim ↔ Jetson loop.
+- **Deployment (code written, not yet run):** PyTorch → ONNX → TensorRT
+  (FP32/FP16/INT8) on the Orin, to be measured for latency, throughput, power and
+  task performance, then run in a closed sim ↔ Jetson loop (design only so far,
+  [hil/SPEC.md](hil/SPEC.md)).
 
 Simulation is built on
 [gym-pybullet-drones](https://github.com/utiasDSL/gym-pybullet-drones) (PyBullet).
@@ -128,6 +130,7 @@ numbers exactly.
 | Potential field, tuned gains | 85.6% [82.2, 88.4] | 2.2% | 0% | 12.2% | 282 | 0.97 | 84.7% [81, 88] |
 | PPO curriculum, best checkpoint (1.69M), *reference only* | 95.6% [93.4, 97.1] | 2.2% | 2.2% | 0% | 146 | 0.88 | 95.3% [93, 97] |
 | **PPO curriculum, final (2.0M)** | **93.6% [91.1, 95.4]** | **6.2%** | 0.2% | 0% | 142 | 0.88 | 93.2% [91, 95] |
+| PPO curriculum, seed 1, final (2.0M) | TBD (training) | TBD | TBD | TBD | TBD | TBD | TBD |
 
 **env_easy** (forgetting check; 129 of 500 layouts blocked):
 
@@ -472,22 +475,25 @@ deploy/      ONNX export, TensorRT engine build, Jetson inference
 hil/         simulator <-> Jetson client/server (hardware-in-the-loop); design in hil/SPEC.md
 configs/     YAML configs for env, training and evaluation
 results/     tables, curves and benchmark numbers (committed; videos are not)
-docker/      Dockerfiles
-demo/        GIFs / short videos
+docker/      Dockerfiles (planned, empty)
+demo/        GIFs / short videos (planned, empty)
 scripts/     setup_jetson.sh, check_env.py, smoke_env.py, bench_vecenv.py
 tests/       pytest suite (config, depth conversion, layouts, env behaviour)
 ```
 
 ## Benchmarks
 
-*To be measured on the Orin in MAXN with batch size 1.*
+*Not measured yet.* To be measured with `deploy/benchmark.py` on the Orin in MAXN,
+batch size 1, latency including host↔device copies. Tolerances and pass criteria are
+fixed in advance in [configs/deploy.yaml](configs/deploy.yaml).
 
-| Backend | Precision | Mean latency (ms) | p99 latency (ms) | Throughput (inf/s) |
-|---|---|---|---|---|
-| PyTorch (CUDA) | FP32 | TBD | TBD | TBD |
-| ONNX Runtime (CPU) | FP32 | TBD | TBD | TBD |
-| TensorRT | FP32 | TBD | TBD | TBD |
-| TensorRT | FP16 | TBD | TBD | TBD |
+| Backend | Precision | p50 latency (ms) | p95 latency (ms) | FPS | Power above idle (W) | Max action diff vs PyTorch FP32 | Held-out success / collision |
+|---|---|---|---|---|---|---|---|
+| PyTorch (CUDA) | FP32 | TBD | TBD | TBD | TBD | reference | – |
+| ONNX Runtime (CPU) | FP32 | TBD | TBD | TBD | TBD | TBD | 93.6% / 6.2% (= final_eval row above) |
+| TensorRT | FP32 | TBD | TBD | TBD | TBD | TBD | TBD |
+| TensorRT | FP16 | TBD | TBD | TBD | TBD | TBD | TBD |
+| TensorRT | INT8 | TBD | TBD | TBD | TBD | TBD | TBD |
 
 ### Simulation throughput
 
@@ -537,8 +543,8 @@ spaced further apart.
 
 ## Limitations
 
-- Simulation only: there is no physical drone. Results are sim-to-sim, and the
-  Jetson is evaluated through hardware-in-the-loop, not real flight.
+- Simulation only: there is no physical drone. Results are sim-to-sim. The Jetson
+  is to be evaluated through hardware-in-the-loop (not built yet), not real flight.
 - Depth comes from a perfect simulated camera. Real depth sensors add noise, holes
   and latency, which will be only partly modeled (if at all).
 - Obstacles are static boxes and cylinders in a bounded arena, with no moving

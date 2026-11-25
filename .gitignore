@@ -48,3 +48,19 @@ demo/raw/
 
 # results/ stays committable for tables (*.csv, *.md, *.json) and plots (*.png, *.svg).
 # Large videos belong in demo/ as compressed GIFs or are hosted externally.
+
+# Secrets, keys, local env (never commit)
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Run logs / process files / pickles (live under runs/ anyway)
+*.log
+*.pid
+*.pkl
+
+# Deployment artifacts: ONNX, engines, recorded observations (rebuilt per device)
+deploy/artifacts/
