@@ -40,3 +40,10 @@ eval:
   seeds_start: 1000000000 # eval seeds [start, start + n_episodes), disjoint from training
   n_episodes: 100         # fixed eval set; 100 episodes -> ~+/-5% on success rate
   n_workers: 8            # parallel CPU eval processes (training workers are idle meanwhile)
+  extra_envs: []          # more env YAMLs evaluated on the same seeds (logged as eval_<stem>/*,
+                          # eval_<stem>.csv); best_model is always chosen on env_config
+
+curriculum:               # empty stage_envs = no curriculum: train on env_config only
+  stage_envs: []          # env YAML per stage, easiest first
+  stage_starts: []        # env step at which each stage becomes active (first must be 0)
+  prev_stage_fraction: 0.2  # in stage k >= 1, this share of episodes is drawn from stage k-1

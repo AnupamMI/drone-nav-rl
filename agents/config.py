@@ -50,6 +50,14 @@ class EvalConfig:
     seeds_start: int
     n_episodes: int
     n_workers: int
+    extra_envs: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class CurriculumConfig:
+    stage_envs: tuple[str, ...]
+    stage_starts: tuple[int, ...]
+    prev_stage_fraction: float
 
 
 @dataclass(frozen=True)
@@ -66,6 +74,7 @@ class TrainConfig:
     ppo: PPOConfig
     policy: PolicyConfig
     eval: EvalConfig
+    curriculum: CurriculumConfig
 
     def __post_init__(self) -> None:
         rollout = self.ppo.n_steps * self.n_envs
@@ -78,6 +87,17 @@ class TrainConfig:
             raise ConfigError("ppo.target_kl must be > 0 or null")
         if self.n_envs < 1 or self.eval.n_workers < 1:
             raise ConfigError("n_envs and eval.n_workers must be >= 1")
+        c = self.curriculum
+        if c.stage_envs:
+            from agents.curriculum import StageSchedule
+            try:
+                StageSchedule(tuple(c.stage_envs), c.stage_starts, c.prev_stage_fraction)
+            except ValueError as e:
+                raise ConfigError(str(e)) from None
+            if c.stage_starts[-1] >= self.total_timesteps:
+                raise ConfigError("curriculum: every stage must start before total_timesteps")
+        elif c.stage_starts:
+            raise ConfigError("curriculum: stage_starts given without stage_envs")
         if (self.seed + 1) * self.train_seed_block > self.eval.seeds_start:
             raise ConfigError("training seed block overlaps eval.seeds_start; lower seed or "
                               "train_seed_block, or raise eval.seeds_start")
@@ -87,11 +107,27 @@ class TrainConfig:
         p = Path(self.env_config)
         return p if p.is_absolute() else REPO_ROOT / p
 
+    @property
+    def has_curriculum(self) -> bool:
+        return bool(self.curriculum.stage_envs)
+
+    def schedule(self):
+        """StageSchedule named by env config stem (e.g. env_easy, env_medium, env_default)."""
+        from agents.curriculum import StageSchedule
+        c = self.curriculum
+        return StageSchedule(tuple(resolve_path(e).stem for e in c.stage_envs), c.stage_starts,
+                             c.prev_stage_fraction)
+
     def eval_seeds(self) -> list[int]:
         return list(range(self.eval.seeds_start, self.eval.seeds_start + self.eval.n_episodes))
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def resolve_path(p: str | Path) -> Path:
+    p = Path(p)
+    return p if p.is_absolute() else REPO_ROOT / p
 
 
 def load_train_config(path: str | Path | None = None,

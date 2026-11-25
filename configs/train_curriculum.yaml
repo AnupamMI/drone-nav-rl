@@ -1,0 +1,18 @@
+# Curriculum run: easy -> medium -> default obstacle density over 2M steps.
+#   python -m agents.train --config configs/train_curriculum.yaml --run-name curriculum_s0
+#   python -m agents.train --run-name curriculum_s0 --resume      # after a crash / power cut
+# PPO settings are the stable run's (merged from train_default.yaml): n_envs 8,
+# 2048-step rollouts, batch 512, target_kl 0.02, LR 3e-4 decaying linearly to 0
+# over the full total_timesteps (not per stage).
+
+env_config: configs/env_default.yaml   # target env: primary eval + best_model selection
+total_timesteps: 2000000
+
+eval:
+  freq_steps: 50000
+  extra_envs: [configs/env_easy.yaml]  # same selection seeds; detects forgetting of the easy stage
+
+curriculum:
+  stage_envs: [configs/env_easy.yaml, configs/env_medium.yaml, configs/env_default.yaml]
+  stage_starts: [0, 300000, 800000]    # easy 0-300k, medium 300k-800k, default 800k-2M
+  prev_stage_fraction: 0.2

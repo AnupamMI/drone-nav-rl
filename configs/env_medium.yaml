@@ -1,0 +1,9 @@
+# MEDIUM curriculum stage (between env_easy and env_default).
+# Overrides configs/env_default.yaml (deep-merged); only changed keys are listed.
+# sim.max_episode_s stays at the default 30 s.
+
+task:
+  min_start_goal_dist: 4.5    # easy 3.0, default 6.0
+
+obstacles:
+  count_range: [4, 8]         # easy [0, 3], default [8, 16]

@@ -79,6 +79,9 @@ def test_legacy_config_reproduces_easy_ppo_seed0():
     legacy = load_train_config(REPO_ROOT / "configs" / "train_legacy_v0.yaml").to_dict()
     assert legacy["ppo"].pop("lr_schedule") == "constant"
     assert legacy["ppo"].pop("target_kl") is None
+    # keys added after that run; these defaults mean "off" (the behaviour it ran with)
+    assert legacy["eval"].pop("extra_envs") == ()
+    assert legacy.pop("curriculum") == {"stage_envs": (), "stage_starts": (), "prev_stage_fraction": 0.2}
     recorded = {  # values from runs/easy_ppo_seed0/config.yaml (results/easy_ppo_seed0/run_git.txt: 82b8fe0)
         "env_config": "configs/env_easy.yaml", "seed": 0, "n_envs": 8, "total_timesteps": 500000,
         "device": "cuda", "normalize_reward": True, "train_seed_block": 1000000,

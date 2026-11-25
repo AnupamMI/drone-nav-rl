@@ -159,6 +159,11 @@ def build_dataclass(cls: type, data: Any, where: str = "") -> Any:
             kwargs[name] = build_dataclass(typ, val, key)
         elif typing.get_origin(typ) is tuple:
             args = typing.get_args(typ)
+            if len(args) == 2 and args[1] is Ellipsis:  # tuple[X, ...]: any length
+                if not isinstance(val, (list, tuple)):
+                    raise ConfigError(f"{key}: expected a list, got {val!r}")
+                kwargs[name] = tuple(_coerce(args[0], v, key) for v in val)
+                continue
             if not isinstance(val, (list, tuple)) or len(val) != len(args):
                 raise ConfigError(f"{key}: expected a list of {len(args)} values, got {val!r}")
             kwargs[name] = tuple(_coerce(a, v, key) for a, v in zip(args, val))

@@ -129,6 +129,26 @@ class DroneNavEnv(BaseAviary):
             for link in range(-1, p.getNumJoints(drone, physicsClientId=self.CLIENT)):
                 p.changeVisualShape(drone, link, rgbaColor=[0, 0, 0, 0], physicsClientId=self.CLIENT)
 
+    # Config parts that only take effect at reset() and may change between episodes
+    # (curriculum stages). Everything else fixes spaces, rates or physics.
+    EPISODE_KEYS = ("seed", "task", "obstacles")
+
+    def set_episode_config(self, cfg: EnvConfig) -> None:
+        """Use ``cfg`` from the next reset() on. Only ``task``, ``obstacles`` and
+        ``sim.max_episode_s`` may differ from the current config."""
+        if cfg is self.cfg:
+            return
+        old, new = self.cfg.to_dict(), cfg.to_dict()
+        for k in self.EPISODE_KEYS:
+            old.pop(k), new.pop(k)
+        old["sim"].pop("max_episode_s"), new["sim"].pop("max_episode_s")
+        if old != new:
+            diff = sorted(k for k in new if new[k] != old[k])
+            raise ValueError(f"set_episode_config: sections {diff} differ; only task, obstacles "
+                             "and sim.max_episode_s may change between episodes")
+        self.cfg = cfg
+        self.max_steps = int(round(cfg.sim.max_episode_s * cfg.sim.policy_freq))
+
     def reset(self, seed: int | None = None, options: dict | None = None):
         gym.Env.reset(self, seed=seed, options=options)  # seeds self.np_random
         self._layout = sample_layout(self.cfg, self.np_random)
