@@ -114,6 +114,79 @@ started, and it will be reported whether it is met or not:
   on env_easy (to check for forgetting), and the default and easy eval curves over
   training.
 
+### Curriculum run: result
+
+`curriculum_s0` ran to 2,000,896 steps in 200 min (167 steps/s end-to-end) from
+commit `5817163`. Nothing was changed during the run. Held-out seeds (500 each);
+the tuned planner was re-run in the same evaluation and reproduced its earlier
+numbers exactly.
+
+**env_default** (471 of 500 layouts have a blocked straight path):
+
+| Method | Success [95% CI] | Collision | Out of bounds | Timeout | Mean steps | Path eff. | Blocked-path success |
+|---|---|---|---|---|---|---|---|
+| Potential field, tuned gains | 85.6% [82.2, 88.4] | 2.2% | 0% | 12.2% | 282 | 0.97 | 84.7% [81, 88] |
+| PPO curriculum, best checkpoint (1.69M) | 95.6% [93.4, 97.1] | 2.2% | 2.2% | 0% | 146 | 0.88 | 95.3% [93, 97] |
+| **PPO curriculum, final (2.0M)** | **93.6% [91.1, 95.4]** | **6.2%** | 0.2% | 0% | 142 | 0.88 | 93.2% [91, 95] |
+
+**env_easy** (forgetting check; 129 of 500 layouts blocked):
+
+| Method | Success [95% CI] | Collision | Out of bounds | Timeout | Mean steps | Path eff. |
+|---|---|---|---|---|---|---|
+| Potential field, tuned gains | 97.8% [96.1, 98.8] | 0.2% | 0% | 2.0% | 127 | 0.99 |
+| PPO curriculum, best checkpoint (1.69M) | 99.6% [98.6, 99.9] | 0.2% | 0.2% | 0% | 103 | 0.94 |
+| PPO curriculum, final (2.0M) | 99.0% [97.7, 99.6] | 0.6% | 0.2% | 0.2% | 103 | 0.94 |
+
+**Against the target (final checkpoint, held-out env_default): not met.**
+
+- Success 93.6% ≥ 93%: **met**.
+- Collisions 6.2% (31 of 500) ≤ 4%: **missed**. Most failures are now
+  collisions; the planner's are timeouts.
+- Versus the tuned planner: the intervals do not overlap (PPO lower bound 91.1% >
+  planner upper bound 88.4%), so the final checkpoint **beats the planner on
+  success**, but it collides about 3× as often (6.2% vs 2.2%).
+
+The best checkpoint (chosen on the 100 selection seeds) would have met both
+numbers (95.6%, 2.2% collisions), but the target was set on the final checkpoint
+before the run, so it is reported only for reference. From 1.13M steps to the end, the
+selection-seed eval stayed at 92–97%, so the final-vs-best gap is mostly
+which point of a noisy plateau each one is, not a late decline. There is no
+forgetting on the easy stage (99.0% final). Full tables:
+[results/final_eval/curriculum_s0/](results/final_eval/curriculum_s0/).
+
+**Finding: a full collapse at the medium → default switch, then recovery.**
+The policy collapsed on every env within about 20k steps of the switch to the
+default stage at 800k, and recovered without intervention by about 970k. Per-update
+TensorBoard values are in
+[results/curriculum_s0/collapse_780k_970k.csv](results/curriculum_s0/collapse_780k_970k.csv):
+
+| Window (steps) | approx_kl mean / max | Updates stopped after epoch 1 | Value loss mean / max | Rollout OOB at window end | Rollout success at window end |
+|---|---|---|---|---|---|
+| 780k–798k (medium) | 0.028 / 0.031 | 1 of 9 | 0.43 / 1.18 | 5% | 91% |
+| 798k–820k (switch) | 0.031 / 0.055 | **11 of 11** | **1.84 / 2.85** | **84%** | **0%** |
+| 820k–870k | 0.021 / 0.035 | 3 of 23 | 0.20 / 0.43 | 89% | 0% |
+| 870k–922k | 0.022 / 0.036 | 0 of 25 | 0.26 / 0.50 | 66% | 0% |
+| 922k–970k (recovery) | 0.027 / 0.048 | 1 of 22 | 0.81 / 1.64 | 14% | 80% |
+
+- The onset is within a rollout or two of the switch. Value loss quadrupled as
+  default-stage episodes entered, and every update from 798k to 820k hit the KL
+  limit in its first epoch. The policy drifted to flying out of the arena: rollout
+  out-of-bounds 5% → 84%, success 91% → 0%.
+- Evals at 819k: 0% on default and 0% on easy (it had been 99% on easy at 768k).
+  At 870k: 0% / 1%. At 921.6k: 15% / 63%. At 972.8k: 90% / 98%.
+- `target_kl` limited each individual update (KL ≤ 0.055), but it did not stop a
+  sustained drift over about 10 consecutive updates. The learning rate was still
+  1.8e-4 at the switch.
+- The same failure mode appeared earlier, in milder form: during the medium stage,
+  the default-env eval slid from 89% (512k) to 47% (717k), with out-of-bounds rising
+  from 5% to 50%, while the medium and easy stages stayed at 94% and 98–100%.
+- **The cause is not established.** One plausible but untested explanation is that
+  the value function, fitted to medium-stage returns, gave badly scaled advantages
+  on default episodes, and the policy followed them. Over the whole run, 157 of the
+  937 logged updates had approx_kl > 0.03.
+
+![Collapse at the medium -> default switch](results/curriculum_s0/collapse_780k_970k.png)
+
 Full tables, including the selection seeds and the clear-path subset:
 [results/final_eval/env_easy/summary.md](results/final_eval/env_easy/summary.md),
 [results/final_eval/env_default/summary.md](results/final_eval/env_default/summary.md)

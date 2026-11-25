@@ -19,3 +19,5 @@ policies:
   - {name: ppo_v0_final, type: ppo, path: runs/easy_ppo_seed0/final_model.zip}
   - {name: ppo_stable_best, type: ppo, path: runs/easy_ppo_s0_stable/best_model.zip}
   - {name: ppo_stable_final, type: ppo, path: runs/easy_ppo_s0_stable/final_model.zip}
+  - {name: ppo_curriculum_best, type: ppo, path: runs/curriculum_s0/best_model.zip}    # 1,689,600 steps (selection-seed pick)
+  - {name: ppo_curriculum_final, type: ppo, path: runs/curriculum_s0/final_model.zip}  # 2,000,896 steps (judged against the target)
