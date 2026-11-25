@@ -1,0 +1,125 @@
+"""Deployment code: config checks, tegrastats parsing, calibration batching, statistics.
+
+GPU tests that build real TensorRT engines are skipped unless DRONENAV_TRT_TESTS=1
+(they must not run while training is using the GPU)."""
+import os
+
+import numpy as np
+import pytest
+import yaml
+
+from deploy.benchmark import agreement_stats, latency_stats, task_verdict, wilson
+from deploy.config import load_deploy_config
+from deploy.power import parse_line, summarize
+from deploy.record_obs import cap, subsample
+from deploy.trt_engine import calibration_batches
+
+# captured on this Orin (MAXN) with tegrastats --interval 1000
+TEGRA_LINE = ("11-25-2026 15:43:05 RAM 12396/62841MB (lfb 106x4MB) SWAP 0/31420MB (cached 0MB) "
+              "CPU [23%@2201,100%@2201,100%@2201,100%@2201,26%@2201,100%@2201,100%@2201,100%@2201,50%@2201,"
+              "100%@2201,48%@2201,100%@2201] GR3D_FREQ 69% cpu@55.937C soc2@49.406C soc0@49.5C gpu@48.5C "
+              "tj@55.937C soc1@49.75C VDD_GPU_SOC 6740mW/6740mW VDD_CPU_CV 12692mW/12692mW "
+              "VIN_SYS_5V0 6440mW/6440mW")
+RUN_TRT = os.environ.get("DRONENAV_TRT_TESTS") == "1"
+
+
+def test_deploy_config_loads_and_seed_sets_are_disjoint():
+    cfg = load_deploy_config()
+    assert cfg["model"] == "runs/curriculum_s0/final_model.zip"
+    assert cfg["task"]["seeds"] == {"start": 1_000_001_000, "count": 500}
+
+
+@pytest.mark.parametrize("patch,match", [
+    ({"record": {"calibration": {"start": 1_000_001_100, "count": 10}}}, "heldout"),
+    ({"record": {"calibration": {"start": 1_000_000_050, "count": 10}}}, "selection"),
+    ({"record": {"agreement": {"start": 5, "count": 10}}}, "training"),
+    ({"record": {"agreement": {"start": 1_000_003_010, "count": 10}}}, "overlap"),
+    ({"task": {"seeds": {"start": 1_000_000_000, "count": 100}}}, "held-out"),
+    ({"benchmark": {"backends": ["trt_int4"]}}, "unknown backends"),
+])
+def test_deploy_config_rejects(tmp_path, patch, match):
+    from deploy.config import DEFAULT_DEPLOY_CONFIG
+    from envs.config import deep_merge
+
+    cfg = deep_merge(yaml.safe_load(DEFAULT_DEPLOY_CONFIG.read_text()), patch)
+    p = tmp_path / "d.yaml"
+    p.write_text(yaml.safe_dump(cfg))
+    with pytest.raises(ValueError, match=match):
+        load_deploy_config(p)
+
+
+def test_parse_tegrastats_line():
+    s = parse_line(TEGRA_LINE)
+    assert s["rails_mw"] == {"VDD_GPU_SOC": 6740, "VDD_CPU_CV": 12692, "VIN_SYS_5V0": 6440}
+    assert s["gpu_util"] == 69
+    assert s["temps_c"]["tj"] == pytest.approx(55.937) and "CPU" not in s["temps_c"]
+    agg = summarize([s, parse_line(TEGRA_LINE.replace("6740mW/6740mW", "7740mW/7000mW"))])
+    assert agg["rails_mw"]["VDD_GPU_SOC"] == 7240 and agg["total_mw"] == 7240 + 12692 + 6440
+    assert summarize([]) == {"n": 0}
+
+
+def test_calibration_batches_and_obs_subsampling():
+    d, s = np.arange(10)[:, None, None, None] * np.ones((10, 1, 2, 2)), np.arange(10)[:, None] * np.ones((10, 7))
+    batches = list(calibration_batches(d, s, 4))
+    assert len(batches) == 2 and [b[1][0, 0] for b in batches] == [0, 4]  # trailing 2 dropped, order kept
+    with pytest.raises(ValueError):
+        list(calibration_batches(d[:3], s[:3], 4))
+    assert subsample(10, 4) == [0, 4, 8]
+    arrays = {"a": np.arange(100), "b": np.arange(100) * 2}
+    c = cap(arrays, 10)
+    assert len(c["a"]) == 10 and np.all(c["b"] == 2 * c["a"]) and np.all(np.diff(c["a"]) > 0)
+    assert cap(arrays, 1000) is arrays
+
+
+def test_benchmark_statistics():
+    lat = latency_stats([0.001] * 99 + [0.011])
+    assert lat["p50_ms"] == pytest.approx(1.0) and lat["max_ms"] == pytest.approx(11.0)
+    assert lat["fps"] == pytest.approx(1000 / 1.1)
+    ref = np.zeros((5, 4))
+    ok = agreement_stats(ref + 0.005, ref, 0.01)
+    bad = agreement_stats(ref + np.array([0, 0, 0, 0.05]), ref, 0.01)
+    assert ok["pass"] and not bad["pass"] and bad["max_abs"] == pytest.approx(0.05)
+    fp32 = {"success_rate": 0.936, "collision_rate": 0.062}
+    assert task_verdict(fp32, {"success_rate": 0.930, "collision_rate": 0.066}, 1.0, 1.0)["pass"]
+    v = task_verdict(fp32, {"success_rate": 0.920, "collision_rate": 0.062}, 1.0, 1.0)
+    assert not v["pass"] and v["success_drop_pp"] == pytest.approx(1.6)
+    lo, hi = wilson(468, 500)  # curriculum_s0 final, held-out default
+    assert (round(lo, 4), round(hi, 4)) == (0.911, 0.9543)
+
+
+@pytest.fixture(scope="module")
+def tiny_policy():
+    from agents.config import load_train_config
+    from agents.policy import make_policy_kwargs
+    from envs.nav_env import DroneNavEnv
+    from stable_baselines3 import PPO
+
+    env = DroneNavEnv()
+    try:
+        yield PPO("MultiInputPolicy", env, device="cpu", policy_kwargs=make_policy_kwargs(load_train_config().policy)).policy
+    finally:
+        env.close()
+
+
+@pytest.mark.skipif(not RUN_TRT, reason="builds TensorRT engines on the GPU; set DRONENAV_TRT_TESTS=1")
+@pytest.mark.parametrize("precision,tol", [("fp32", 1e-3), ("fp16", 2e-2), ("int8", 2e-1)])
+def test_trt_engine_matches_torch(tiny_policy, precision, tol):
+    from agents.policy import actor_onnx_bytes
+    from deploy.export_onnx import random_obs, torch_actions
+    from deploy.trt_engine import TrtActor, build_engine
+
+    d_shape = tiny_policy.observation_space["depth"].shape
+    s_shape = tiny_policy.observation_space["state"].shape
+    calib = random_obs(tiny_policy, 128, seed=1)
+    engine, info = build_engine(actor_onnx_bytes(tiny_policy), precision, depth_shape=d_shape, state_shape=s_shape,
+                                calib=calib if precision == "int8" else None, calib_batch=64)
+    assert info["precision"] == precision and info["engine_bytes"] > 0
+    depth, state = random_obs(tiny_policy, 16, seed=2)
+    actor = TrtActor(engine, max_batch=8)
+    batch1 = np.concatenate([actor(depth[i:i + 1], state[i:i + 1]) for i in range(16)])
+    batch8 = np.concatenate([actor(depth[i:i + 8], state[i:i + 8]) for i in (0, 8)])
+    ref = torch_actions(tiny_policy, depth, state)
+    assert np.abs(batch1 - ref).max() <= tol
+    assert np.abs(batch8 - batch1).max() <= tol
+    with pytest.raises(ValueError, match="outside engine profile"):
+        actor(np.zeros((9, *d_shape), np.float32), np.zeros((9, *s_shape), np.float32))

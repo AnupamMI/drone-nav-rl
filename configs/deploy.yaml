@@ -1,0 +1,52 @@
+# Deployment: ONNX export -> TensorRT engines -> benchmark (deploy/*.py).
+# All tolerances and pass criteria are fixed here BEFORE any engine is built or
+# benchmarked, so they cannot be tuned to the results.
+
+model: runs/curriculum_s0/final_model.zip   # SB3 checkpoint to deploy (the pre-registered final one)
+out_dir: deploy/artifacts/curriculum_s0     # ONNX, engines, recorded observations (git-ignored)
+results_dir: results/deploy/curriculum_s0   # benchmark tables / JSON (committed)
+
+# Observation recording. Each set is recorded by running the FP32 ONNX actor
+# deterministically on its own seeds. Seed sets must be disjoint from training seeds
+# (< 1e9), from the selection seeds [1e9, 1e9+99] and from the held-out seeds
+# [1e9+1000, 1e9+1499]; deploy/config.py checks this.
+record:
+  env_config: configs/env_default.yaml
+  every_k_steps: 4          # keep every 4th observation (consecutive frames are nearly identical)
+  max_samples: 4096
+  calibration: {start: 1000003000, count: 64}   # INT8 calibration only
+  agreement:   {start: 1000004000, count: 64}   # action-agreement check only
+
+engine:
+  opt_batch: 1              # the control loop runs batch 1
+  max_batch: 8              # profile also allows small batches (vectorised eval)
+  workspace_mb: 512
+  int8_calib_batch: 64      # calibration batch size
+  int8_fp16_fallback: true  # let TensorRT run layers it cannot quantise in FP16 rather than FP32
+
+benchmark:
+  warmup_iters: 300
+  iters: 3000               # timed batch-1 calls per backend (p50 / p95 / p99 / FPS)
+  power_seconds: 20         # sustained-load window per backend for tegrastats power
+  power_interval_ms: 100
+  idle_seconds: 10          # idle baseline before the backends
+  backends: [torch_cuda_fp32, ort_cpu_fp32, trt_fp32, trt_fp16, trt_int8]
+
+# Action agreement vs the PyTorch FP32 actor (CPU, exact FP32) on the agreement
+# observations. Actions are the clipped deterministic means in [-1, 1].
+agreement_tolerance:        # max |a_backend - a_torch| over all samples and action dims
+  trt_fp32: 1.0e-3
+  trt_fp16: 2.0e-2
+  trt_int8: 1.0e-1
+  ort_cpu_fp32: 1.0e-4
+
+# Task performance on the 500 held-out env_default seeds (deterministic, one
+# episode per seed). Reduced-precision engines pass if success does not drop by more
+# than max_success_drop and collisions do not rise by more than max_collision_rise,
+# both in absolute percentage points vs TensorRT FP32 on the same seeds.
+task:
+  env_config: configs/env_default.yaml
+  seeds: {start: 1000001000, count: 500}
+  n_workers: 4              # each worker owns one TensorRT context on the GPU
+  max_success_drop: 1.0
+  max_collision_rise: 1.0
