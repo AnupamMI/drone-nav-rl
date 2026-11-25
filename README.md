@@ -453,8 +453,12 @@ python scripts/final_eval.py --env configs/env_easy.yaml       # all policies, s
 python scripts/final_eval.py --env configs/env_default.yaml    #   -> results/final_eval/<env>/summary.md
 python scripts/plot_ppo_diagnostics.py runs/easy_ppo_s0_stable runs/easy_ppo_seed0 \
     --out results/easy_ppo_s0_stable/ppo_diagnostics.png       # KL / clip / std / LR panels
-python -m deploy.export_onnx  && python -m deploy.build_trt    # export + TensorRT engine
-python -m deploy.benchmark                                     # latency on the Orin
+# deployment (settings and pass criteria in configs/deploy.yaml; run only when no training is running)
+python -m deploy.export_onnx                                   # actor -> ONNX, checked vs PyTorch
+python -m deploy.record_obs                                    # calibration + agreement observations (own seeds)
+python -m deploy.build_trt                                     # TensorRT FP32 / FP16 / INT8 engines
+python -m deploy.benchmark                                     # latency, FPS, power, action agreement, held-out task
+DRONENAV_TRT_TESTS=1 pytest tests/test_deploy.py               # GPU engine-build tests (skipped by default)
 ```
 
 ## Repository layout
@@ -465,7 +469,7 @@ agents/      PPO training, policy network (CNN feature extractor), curriculum, r
 baselines/   go-to-goal, random, depth potential-field planner
 eval/        success / collision rate, path length, plots
 deploy/      ONNX export, TensorRT engine build, Jetson inference
-hil/         simulator <-> Jetson client/server (hardware-in-the-loop)
+hil/         simulator <-> Jetson client/server (hardware-in-the-loop); design in hil/SPEC.md
 configs/     YAML configs for env, training and evaluation
 results/     tables, curves and benchmark numbers (committed; videos are not)
 docker/      Dockerfiles
