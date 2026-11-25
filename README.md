@@ -126,7 +126,7 @@ numbers exactly.
 | Method | Success [95% CI] | Collision | Out of bounds | Timeout | Mean steps | Path eff. | Blocked-path success |
 |---|---|---|---|---|---|---|---|
 | Potential field, tuned gains | 85.6% [82.2, 88.4] | 2.2% | 0% | 12.2% | 282 | 0.97 | 84.7% [81, 88] |
-| PPO curriculum, best checkpoint (1.69M) | 95.6% [93.4, 97.1] | 2.2% | 2.2% | 0% | 146 | 0.88 | 95.3% [93, 97] |
+| PPO curriculum, best checkpoint (1.69M), *reference only* | 95.6% [93.4, 97.1] | 2.2% | 2.2% | 0% | 146 | 0.88 | 95.3% [93, 97] |
 | **PPO curriculum, final (2.0M)** | **93.6% [91.1, 95.4]** | **6.2%** | 0.2% | 0% | 142 | 0.88 | 93.2% [91, 95] |
 
 **env_easy** (forgetting check; 129 of 500 layouts blocked):
@@ -134,21 +134,25 @@ numbers exactly.
 | Method | Success [95% CI] | Collision | Out of bounds | Timeout | Mean steps | Path eff. |
 |---|---|---|---|---|---|---|
 | Potential field, tuned gains | 97.8% [96.1, 98.8] | 0.2% | 0% | 2.0% | 127 | 0.99 |
-| PPO curriculum, best checkpoint (1.69M) | 99.6% [98.6, 99.9] | 0.2% | 0.2% | 0% | 103 | 0.94 |
+| PPO curriculum, best checkpoint (1.69M), *reference only* | 99.6% [98.6, 99.9] | 0.2% | 0.2% | 0% | 103 | 0.94 |
 | PPO curriculum, final (2.0M) | 99.0% [97.7, 99.6] | 0.6% | 0.2% | 0.2% | 103 | 0.94 |
 
-**Against the target (final checkpoint, held-out env_default): not met.**
+**Success target met, collision target missed.** The pre-registered target as a
+whole is therefore **not met**. Judged on the final checkpoint, held-out env_default:
 
-- Success 93.6% ≥ 93%: **met**.
-- Collisions 6.2% (31 of 500) ≤ 4%: **missed**. Most failures are now
-  collisions; the planner's are timeouts.
-- Versus the tuned planner: the intervals do not overlap (PPO lower bound 91.1% >
-  planner upper bound 88.4%), so the final checkpoint **beats the planner on
-  success**, but it collides about 3× as often (6.2% vs 2.2%).
+| Criterion | Target | Final checkpoint | Result |
+|---|---|---|---|
+| Success | ≥ 93% | 93.6% [91.1, 95.4] | met |
+| Collisions | ≤ 4% | 6.2% (31 of 500) | **missed** |
+| Beats the tuned planner (non-overlapping 95% CIs) | report | 91.1% lower bound vs 88.4% upper bound | yes, on success |
 
-The best checkpoint (chosen on the 100 selection seeds) would have met both
-numbers (95.6%, 2.2% collisions), but the target was set on the final checkpoint
-before the run, so it is reported only for reference. From 1.13M steps to the end, the
+The final checkpoint beats the planner on success, but it collides about 2.8× as
+often (6.2% vs the planner's 2.2%). Most of its failures are collisions; the
+planner's are timeouts (12.2%).
+
+The best checkpoint row is a **reference only**. It was chosen on the 100 selection
+seeds, and the target was fixed on the final checkpoint before the run, so its
+2.2% collision rate does not count towards the target. From 1.13M steps to the end, the
 selection-seed eval stayed at 92–97%, so the final-vs-best gap is mostly
 which point of a noisy plateau each one is, not a late decline. There is no
 forgetting on the easy stage (99.0% final). Full tables:
