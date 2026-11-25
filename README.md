@@ -91,6 +91,29 @@ needs ~40% fewer steps. Its failures are collisions (8%) and leaving the arena (
 which is what training on denser scenes has to fix. The unstable v0 final policy
 collapses to 11%.
 
+### Curriculum run: success target (fixed before training)
+
+Next run: `configs/train_curriculum.yaml`, a single seed (0), 2M steps. Stages: easy
+for 0–300k steps, then medium ([configs/env_medium.yaml](configs/env_medium.yaml): 4–8
+obstacles, start and goal at least 4.5 m apart) for 300k–800k, then default for
+800k–2M. In each later stage, 20% of episodes are drawn from the previous stage.
+PPO settings are the stable run's: target_kl 0.02, and the LR decays linearly to 0
+over the full 2M steps. This target was written and committed before the run
+started, and it will be reported whether it is met or not:
+
+- **Judged on the final checkpoint** (`final_model.zip`), not the best one, using
+  the **500 held-out seeds of env_default**:
+  - success **≥ 93%**
+  - collisions **≤ 4%**
+- **Versus the tuned planner** (85.6%, 95% Wilson interval [82.2%, 88.4%] on the
+  same seeds): the run is reported as beating it only if the two 95% intervals do
+  not overlap. With 500 seeds that needs about 91.2% success (456/500) or more, so
+  meeting the 93% target implies it. A result between 85.6% and 91.2% is reported
+  as "not distinguishable", not as a win.
+- Also reported, with no pass/fail threshold: the best checkpoint, held-out results
+  on env_easy (to check for forgetting), and the default and easy eval curves over
+  training.
+
 Full tables, including the selection seeds and the clear-path subset:
 [results/final_eval/env_easy/summary.md](results/final_eval/env_easy/summary.md),
 [results/final_eval/env_default/summary.md](results/final_eval/env_default/summary.md)
@@ -277,6 +300,13 @@ and the code has no built-in defaults.
     This keeps value targets at roughly unit scale when the reward weights or the
     curriculum stage change. It affects training only: inference never sees rewards,
     and `vecnormalize.pkl` is needed only to resume a run.
+- **Curriculum (optional, `curriculum:` keys):** each stage has an env YAML and a
+  start step ([agents/curriculum.py](agents/curriculum.py)). While stage k ≥ 1 is
+  active, each new episode comes from stage k−1 with probability
+  `prev_stage_fraction` (default 0.2), so training on earlier stages does not stop
+  abruptly. The draw is a function of the episode seed, so the mix is reproducible.
+  A stage change applies to episodes that start after it. Rolling success and the
+  episode share per stage are logged under `curriculum/*`.
 - **Seeds:** each training episode is reset with an explicit seed
   `seed·10⁶ + worker + 8k`. Eval uses the fixed seeds `10⁹ … 10⁹+99`, and a check
   raises an error if the two ranges could ever overlap.
@@ -285,19 +315,45 @@ and the code has no built-in defaults.
   - Rolling (100-episode) success, collision, out-of-bounds and timeout rates.
   - Each reward term separately, plus path length.
   - Steps/s, rollout time and update time.
-  - `eval/*` from the fixed-seed deterministic eval every 25k steps.
+  - `eval/*` from the fixed-seed deterministic eval (every 25k steps by default).
+    Each env listed in `eval.extra_envs` is evaluated on the same seeds and logged
+    as `eval_<env>/*` and `eval_<env>.csv`. `best_model.zip` is always chosen on
+    the primary env.
 - **Eval workers:** 8 CPU processes running the exported ONNX actor on onnxruntime.
   PyTorch's CPU convolutions take 13 ms per call on this Jetson build, against
   0.25 ms for onnxruntime with identical outputs.
 - **Run directory** `runs/<name>/`:
   - Resolved train and env configs, git commit (plus a diff if the tree was dirty).
-  - TensorBoard logs, checkpoints every 50k steps, `eval.csv`.
+  - TensorBoard logs, `eval.csv`, and resumable checkpoints every 50k steps
+    (`checkpoints/step_*/`).
   - `best_model.zip` (best eval success rate) and `final_model.zip`.
+
+- **Resume (`--resume`):** the Jetson can lose power, so each checkpoint holds
+  everything needed to continue ([agents/checkpoint.py](agents/checkpoint.py)):
+  - model weights and Adam state
+  - VecNormalize statistics
+  - the curriculum stage
+  - each worker's episode-seed counter
+  - torch, CUDA, numpy and Python RNG states
+  - the eval state (best score, last eval step)
+  - a hard link to the best model as of that step
+
+  Checkpoints are taken right after a PPO update. Each one is written to a `.tmp`
+  directory and then renamed, so the newest complete checkpoint is always valid.
+  `--resume` rebuilds the run from its saved `config.yaml` and continues the LR
+  schedule over the original `total_timesteps`. It drops any eval rows and best
+  model written after that checkpoint, and logs the resume in `git.txt`. Episodes
+  that were running at the checkpoint are lost and their seeds are skipped, so a
+  resume continues the run but is not bit-identical to one that never stopped.
+  `tests/test_resume.py` SIGKILLs a tiny run after a checkpoint, resumes it, and
+  checks at every later checkpoint that the step count, LR, Adam step count,
+  VecNormalize count, stage, seed counters and eval CSVs all match what an
+  uninterrupted run would have.
 
 ## Usage
 
 ```bash
-pytest                                                         # unit tests (~45 s)
+pytest                                                         # unit tests (incl. two tiny kill/resume trainings)
 python scripts/smoke_env.py --episodes 8                       # random-action episodes, frames + plot -> results/smoke/
 python scripts/bench_vecenv.py                                 # env throughput vs number of workers
 python scripts/eval_baselines.py                               # random + go-to-goal on the eval seeds
@@ -308,6 +364,12 @@ nohup setsid python -u -m agents.train --run-name easy_ppo_seed0 \
 grep '^\[eval\]' runs/easy_ppo_seed0.log                       # one line per eval
 tensorboard --logdir runs/ --bind_all                          # then open http://<orin-ip>:6006
 python scripts/plot_run.py runs/easy_ppo_seed0                 # learning curve + eval trajectories -> results/
+
+# curriculum run (2M steps); after a power cut, the same command with --resume continues it
+nohup setsid python -u -m agents.train --config configs/train_curriculum.yaml --run-name curriculum_s0 \
+    > runs/curriculum_s0.log 2>&1 < /dev/null &
+nohup setsid python -u -m agents.train --run-name curriculum_s0 --resume \
+    >> runs/curriculum_s0.log 2>&1 < /dev/null &
 
 python scripts/tune_planner.py --env configs/env_easy.yaml      # planner gain grid on selection seeds
 python scripts/final_eval.py --env configs/env_easy.yaml       # all policies, selection + held-out seeds
@@ -322,7 +384,7 @@ python -m deploy.benchmark                                     # latency on the 
 
 ```
 envs/        Gymnasium env on gym-pybullet-drones, random obstacle generator, depth sensor
-agents/      PPO training, policy network (CNN feature extractor), curriculum
+agents/      PPO training, policy network (CNN feature extractor), curriculum, resumable checkpoints
 baselines/   go-to-goal, random, depth potential-field planner
 eval/        success / collision rate, path length, plots
 deploy/      ONNX export, TensorRT engine build, Jetson inference
