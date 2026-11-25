@@ -26,18 +26,23 @@ from stable_baselines3.common.callbacks import CallbackList, CheckpointCallback
 from stable_baselines3.common.utils import set_random_seed
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor, VecNormalize
 
-from agents.callbacks import NavEvalCallback, TrainStatsCallback
-from agents.config import TrainConfig, load_train_config, make_lr_schedule
+from agents.callbacks import CurriculumCallback, NavEvalCallback, TrainStatsCallback
+from agents.config import TrainConfig, load_train_config, make_lr_schedule, resolve_path
+from agents.curriculum import CurriculumWrapper
 from agents.policy import count_parameters, make_policy_kwargs
 from agents.wrappers import EpisodeStatsWrapper, SeededResetWrapper
 from envs.config import REPO_ROOT, EnvConfig, load_env_config
 
 
-def make_train_env(env_cfg: EnvConfig, tcfg: TrainConfig, rank: int):
+def make_train_env(env_cfg: EnvConfig, tcfg: TrainConfig, rank: int,
+                   stage_cfgs: list[EnvConfig] | None = None):
     def _init():
         from envs.nav_env import DroneNavEnv
 
-        env = DroneNavEnv(env_cfg)
+        if stage_cfgs:
+            env = CurriculumWrapper(DroneNavEnv(stage_cfgs[0]), stage_cfgs, tcfg.schedule())
+        else:
+            env = DroneNavEnv(env_cfg)
         env = SeededResetWrapper(env, base=tcfg.seed * tcfg.train_seed_block, rank=rank,
                                  n_envs=tcfg.n_envs, forbidden_from=tcfg.eval.seeds_start)
         return EpisodeStatsWrapper(env)
@@ -52,13 +57,30 @@ def git_info() -> dict[str, str]:
             "dirty": str(bool(status)), "diff": run("diff", "HEAD") if status else ""}
 
 
-def write_run_metadata(run_dir: Path, tcfg: TrainConfig, env_cfg: EnvConfig, argv: list[str]) -> None:
+def resolve_envs(tcfg: TrainConfig) -> tuple[EnvConfig, list[EnvConfig], list[tuple[str, EnvConfig]]]:
+    """Main env config, curriculum stage configs, and the (name, config) eval list."""
+    env_cfg = load_env_config(tcfg.env_config_path)
+    stage_cfgs = [load_env_config(resolve_path(e)) for e in tcfg.curriculum.stage_envs]
+    eval_envs = [("eval", env_cfg)] + [(f"eval_{resolve_path(e).stem}", load_env_config(resolve_path(e)))
+                                       for e in tcfg.eval.extra_envs]
+    if len({n for n, _ in eval_envs}) != len(eval_envs):
+        raise SystemExit("eval.extra_envs: duplicate env names")
+    return env_cfg, stage_cfgs, eval_envs
+
+
+def write_run_metadata(run_dir: Path, tcfg: TrainConfig, env_cfg: EnvConfig, argv: list[str],
+                       stage_cfgs: list[EnvConfig], eval_envs: list[tuple[str, EnvConfig]]) -> None:
     g = git_info()
     (run_dir / "git.txt").write_text(f"commit: {g['commit']}\nbranch: {g['branch']}\ndirty: {g['dirty']}\n"
                                      f"command: {' '.join(argv)}\nstarted: {datetime.now().isoformat()}\n")
     if g["diff"]:
         (run_dir / "git_diff.patch").write_text(g["diff"] + "\n")
     cfg = {"train": tcfg.to_dict(), "env": env_cfg.to_dict()}
+    if stage_cfgs:
+        names = tcfg.schedule().names
+        cfg["curriculum_envs"] = {n: c.to_dict() for n, c in zip(names, stage_cfgs)}
+    if len(eval_envs) > 1:
+        cfg["extra_eval_envs"] = {n: c.to_dict() for n, c in eval_envs[1:]}
     (run_dir / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
 
 
@@ -72,16 +94,16 @@ def main(argv: list[str] | None = None) -> None:
 
     overrides = {"total_timesteps": args.total_timesteps} if args.total_timesteps else None
     tcfg = load_train_config(args.config, overrides)
-    env_cfg = load_env_config(tcfg.env_config_path)
+    env_cfg, stage_cfgs, eval_envs = resolve_envs(tcfg)
     name = args.run_name or f"{tcfg.env_config_path.stem}_{datetime.now():%Y%m%d_%H%M%S}"
     run_dir = Path(args.runs_dir) / name
     if run_dir.exists():
         sys.exit(f"run directory {run_dir} already exists; pick another --run-name")
     run_dir.mkdir(parents=True)
-    write_run_metadata(run_dir, tcfg, env_cfg, sys.argv)
+    write_run_metadata(run_dir, tcfg, env_cfg, sys.argv, stage_cfgs, eval_envs)
 
     set_random_seed(tcfg.seed)
-    venv = SubprocVecEnv([make_train_env(env_cfg, tcfg, i) for i in range(tcfg.n_envs)])
+    venv = SubprocVecEnv([make_train_env(env_cfg, tcfg, i, stage_cfgs) for i in range(tcfg.n_envs)])
     venv = VecMonitor(venv)  # raw (unnormalised) episode return/length -> rollout/ep_*
     if tcfg.normalize_reward:
         venv = VecNormalize(venv, norm_obs=False, norm_reward=True, gamma=tcfg.ppo.gamma)
@@ -99,9 +121,14 @@ def main(argv: list[str] | None = None) -> None:
     print(f"run: {run_dir}\npolicy parameters: {n_params:,}  device: {model.device}  "
           f"envs: {tcfg.n_envs}  rollout: {p.n_steps * tcfg.n_envs} steps", flush=True)
 
-    eval_cb = NavEvalCallback(env_cfg, tcfg.eval_seeds(), tcfg.eval.freq_steps, tcfg.eval.n_workers, run_dir)
+    if stage_cfgs:
+        sched = tcfg.schedule()
+        print("curriculum: " + ", ".join(f"{n} from {st:,}" for n, st in zip(sched.names, sched.starts))
+              + f"; {sched.prev_stage_fraction:.0%} of episodes from the previous stage", flush=True)
+    eval_cb = NavEvalCallback(eval_envs, tcfg.eval_seeds(), tcfg.eval.freq_steps, tcfg.eval.n_workers, run_dir)
     callbacks = CallbackList([
         TrainStatsCallback(window=tcfg.stats_window),
+        *([CurriculumCallback(tcfg.schedule())] if stage_cfgs else []),
         eval_cb,
         CheckpointCallback(save_freq=max(tcfg.checkpoint_freq_steps // tcfg.n_envs, 1),
                            save_path=str(run_dir / "checkpoints"), name_prefix="ppo",

@@ -107,3 +107,35 @@ def test_curriculum_config_validation():
     with pytest.raises(ConfigError, match="before total_timesteps"):
         load_train_config(overrides={"curriculum": {**base, "stage_starts": [0, 10**7]}})
     assert not load_train_config().has_curriculum
+
+
+def test_tiny_curriculum_run(tmp_path, capsys):
+    """Stages switch during training, both eval envs are logged on the same steps."""
+    import csv
+
+    import yaml
+
+    from agents.train import main
+
+    cfg = {
+        "env_config": "configs/env_default.yaml", "n_envs": 2, "total_timesteps": 320, "device": "cpu",
+        "checkpoint_freq_steps": 128, "ppo": {"n_steps": 32, "batch_size": 32, "n_epochs": 1},
+        "eval": {"freq_steps": 128, "n_episodes": 2, "n_workers": 2, "extra_envs": ["configs/env_easy.yaml"]},
+        "curriculum": {"stage_envs": ["configs/env_easy.yaml", "configs/env_medium.yaml",
+                                      "configs/env_default.yaml"],
+                       "stage_starts": [0, 100, 200], "prev_stage_fraction": 0.2},
+    }
+    (tmp_path / "c.yaml").write_text(yaml.safe_dump(cfg))
+    main(["--config", str(tmp_path / "c.yaml"), "--run-name", "cur", "--runs-dir", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert "stage 0 -> 1 (env_medium" in out and "stage 1 -> 2 (env_default" in out
+    run = tmp_path / "cur"
+    steps = {}
+    for name in ("eval", "eval_env_easy"):
+        with (run / f"{name}.csv").open() as f:
+            steps[name] = [int(r["timesteps"]) for r in csv.DictReader(f)]
+    assert steps["eval"] == steps["eval_env_easy"] and steps["eval"][0] == 0 and len(steps["eval"]) >= 3
+    saved = yaml.safe_load((run / "config.yaml").read_text())
+    assert list(saved["curriculum_envs"]) == ["env_easy", "env_medium", "env_default"]
+    assert saved["curriculum_envs"]["env_medium"]["obstacles"]["count_range"] == [4, 8]
+    assert saved["extra_eval_envs"]["eval_env_easy"]["obstacles"]["count_range"] == [0, 3]

@@ -38,6 +38,7 @@ class EpisodeStatsWrapper(gym.Wrapper):
 
     def reset(self, **kwargs):
         obs, info = self.env.reset(**kwargs)
+        self._env_name = info.get("episode_env")  # curriculum stage name, if any
         self._terms: dict[str, float] = {k: 0.0 for k in info["reward_terms"]}
         self._path = 0.0
         self._last_pos = np.asarray(info["position"], dtype=np.float64)
@@ -59,5 +60,6 @@ class EpisodeStatsWrapper(gym.Wrapper):
                 "path_length": self._path,
                 "length": info["step"],
                 "return": self._ret,
+                "env": self._env_name,
             }
         return obs, r, term, trunc, info

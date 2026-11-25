@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import os
 import time
 from collections import Counter, deque
 from pathlib import Path
@@ -29,6 +30,7 @@ class TrainStatsCallback(BaseCallback):
         self.reasons: deque[str] = deque(maxlen=window)
         self.terms: deque[dict] = deque(maxlen=window)
         self.paths: deque[float] = deque(maxlen=window)
+        self.env_names: deque[str | None] = deque(maxlen=window)  # curriculum stage of each episode
         self.episodes = 0
 
     def _on_training_start(self) -> None:
@@ -53,6 +55,7 @@ class TrainStatsCallback(BaseCallback):
                 self.reasons.append(st["reason"])
                 self.terms.append(st["terms"])
                 self.paths.append(st["path_length"])
+                self.env_names.append(st.get("env"))
                 self.episodes += 1
         return True
 
@@ -74,6 +77,12 @@ class TrainStatsCallback(BaseCallback):
         for k in self.terms[0]:
             self.logger.record(f"reward_terms/{k}", float(np.mean([t[k] for t in self.terms])))
         self.logger.record("rollout/path_length", float(np.mean(self.paths)))
+        names = [n for n in set(self.env_names) if n is not None]
+        for n in sorted(names):  # per curriculum stage, over the same rolling window
+            idx = [i for i, e in enumerate(self.env_names) if e == n]
+            self.logger.record(f"curriculum/{n}_episode_share", len(idx) / len(self.env_names))
+            self.logger.record(f"curriculum/{n}_success_rate",
+                               sum(self.reasons[i] == "success" for i in idx) / len(idx))
         self.logger.record("rollout/episodes_total", self.episodes)
 
 
@@ -103,36 +112,51 @@ class SB3PolicyFactory:
 
 
 class NavEvalCallback(BaseCallback):
-    """Every ``freq_steps`` env steps: deterministic eval on fixed seeds.
+    """Every ``freq_steps`` env steps: deterministic eval on fixed seeds, on one or more envs.
 
-    Logs ``eval/*`` to TensorBoard, appends a row to ``<run>/eval.csv`` and saves
-    ``<run>/best_model.zip`` when success rate improves (ties: higher mean return).
+    ``envs`` is a list of ``(name, EnvConfig)``; the first is the primary env. Each
+    env logs ``<name>/*`` to TensorBoard and appends a row to ``<run>/<name>.csv``
+    (the primary is named ``eval``, so ``eval/*`` and ``eval.csv`` keep their meaning).
+    ``<run>/best_model.zip`` follows the primary env's success rate (ties: higher mean
+    return). Evals run at rollout start, i.e. right after a PPO update: the weights are
+    fixed during a rollout, so this is the same policy a mid-rollout eval would see,
+    and it lines evals up with checkpoints (see ResumeCheckpointCallback).
     """
 
     FIELDS = ("timesteps", "wall_s", "success_rate", "collision_rate", "out_of_bounds_rate",
               "timeout_rate", "mean_return", "mean_steps", "mean_path_length",
               "mean_path_length_success", "path_efficiency_success", "eval_s")
 
-    def __init__(self, env_cfg: EnvConfig, seeds: list[int], freq_steps: int, n_workers: int, run_dir: Path):
+    def __init__(self, envs: list[tuple[str, EnvConfig]], seeds: list[int], freq_steps: int, n_workers: int,
+                 run_dir: Path):
         super().__init__()
-        self.env_cfg, self.seeds, self.freq, self.n_workers = env_cfg, seeds, freq_steps, n_workers
+        self.envs, self.seeds, self.freq, self.n_workers = envs, seeds, freq_steps, n_workers
         self.run_dir = Path(run_dir)
-        self.csv_path = self.run_dir / "eval.csv"
         self.best = (-1.0, -np.inf)
+        self.best_timesteps = None
         self._last_eval = -np.inf
+        self._resumed = False
         self.pool = None
+
+    def csv_path(self, name: str) -> Path:
+        return self.run_dir / f"{name}.csv"
 
     def _on_training_start(self) -> None:
         self._t0 = time.perf_counter()
         self.pool = make_pool(self.n_workers)
-        with self.csv_path.open("w", newline="") as f:
-            csv.writer(f).writerow(self.FIELDS)
+        if self._resumed:
+            return
+        for name, _ in self.envs:
+            with self.csv_path(name).open("w", newline="") as f:
+                csv.writer(f).writerow(self.FIELDS)
         self._evaluate()  # step-0 point for the learning curve
 
     def _on_step(self) -> bool:
+        return True
+
+    def _on_rollout_start(self) -> None:
         if self.num_timesteps - self._last_eval >= self.freq:
             self._evaluate()
-        return True
 
     def _on_training_end(self) -> None:
         if self.num_timesteps > self._last_eval:
@@ -151,26 +175,57 @@ class NavEvalCallback(BaseCallback):
 
     def _evaluate(self) -> None:
         self._last_eval = self.num_timesteps
-        t0 = time.perf_counter()
         # workers run the exported ONNX actor on onnxruntime (53x faster than torch CPU here)
-        results = evaluate(self.env_cfg, OnnxPolicyFactory.from_sb3_policy(self.model.policy), self.seeds, pool=self.pool)
-        s = summarize(results)
-        s.update(timesteps=self.num_timesteps, wall_s=time.perf_counter() - self._t0,
-                 eval_s=time.perf_counter() - t0)
-        for k in ("success_rate", "collision_rate", "out_of_bounds_rate", "timeout_rate", "mean_return",
-                  "mean_steps", "mean_path_length", "mean_path_length_success", "path_efficiency_success"):
-            self.logger.record(f"eval/{k}", s[k])
-        self.logger.record("time/eval_s", s["eval_s"])
-        with self.csv_path.open("a", newline="") as f:
-            csv.writer(f).writerow([s[k] for k in self.FIELDS])
-        key = (s["success_rate"], s["mean_return"])
-        tag = ""
-        if key > self.best:
-            self.best = key
-            self.model.save(self.run_dir / "best_model.zip")
-            tag = "  <- new best"
-        print(f"[eval] {self.num_timesteps:>9,d} steps  success {s['success_rate']:6.1%}  "
-              f"collision {s['collision_rate']:6.1%}  oob {s['out_of_bounds_rate']:6.1%}  "
-              f"timeout {s['timeout_rate']:6.1%}  return {s['mean_return']:7.2f}  "
-              f"({s['eval_s']:.1f}s){tag}", flush=True)
+        factory = OnnxPolicyFactory.from_sb3_policy(self.model.policy)
+        for i, (name, env_cfg) in enumerate(self.envs):
+            t0 = time.perf_counter()
+            s = summarize(evaluate(env_cfg, factory, self.seeds, pool=self.pool))
+            s.update(timesteps=self.num_timesteps, wall_s=time.perf_counter() - self._t0,
+                     eval_s=time.perf_counter() - t0)
+            for k in ("success_rate", "collision_rate", "out_of_bounds_rate", "timeout_rate", "mean_return",
+                      "mean_steps", "mean_path_length", "mean_path_length_success", "path_efficiency_success"):
+                self.logger.record(f"{name}/{k}", s[k])
+            self.logger.record(f"time/{name}_s", s["eval_s"])
+            with self.csv_path(name).open("a", newline="") as f:
+                csv.writer(f).writerow([s[k] for k in self.FIELDS])
+            tag = ""
+            if i == 0 and (s["success_rate"], s["mean_return"]) > self.best:
+                self.best = (s["success_rate"], s["mean_return"])
+                self.best_timesteps = self.num_timesteps
+                save_model_atomic(self.model, self.run_dir / "best_model.zip")
+                tag = "  <- new best"
+            print(f"[{name}] {self.num_timesteps:>9,d} steps  success {s['success_rate']:6.1%}  "
+                  f"collision {s['collision_rate']:6.1%}  oob {s['out_of_bounds_rate']:6.1%}  "
+                  f"timeout {s['timeout_rate']:6.1%}  return {s['mean_return']:7.2f}  "
+                  f"({s['eval_s']:.1f}s){tag}", flush=True)
         self.logger.dump(self.num_timesteps)
+
+
+def save_model_atomic(model, path: Path) -> None:
+    """Write to a temp file, then rename: a power cut never leaves a half-written zip,
+    and hard links to the previous file (checkpoint snapshots) keep the old content."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp.zip")
+    model.save(tmp)
+    os.replace(tmp, path)
+
+
+class CurriculumCallback(BaseCallback):
+    """Moves every training worker to the stage the schedule gives for num_timesteps."""
+
+    def __init__(self, schedule, stage: int = 0):
+        super().__init__()
+        self.schedule, self.stage = schedule, stage
+
+    def _on_step(self) -> bool:
+        k = self.schedule.stage_at(self.num_timesteps)
+        if k != self.stage:
+            self.training_env.env_method("set_curriculum_stage", k)
+            print(f"[curriculum] {self.num_timesteps:>9,d} steps  stage {self.stage} -> {k} "
+                  f"({self.schedule.names[k]}, {self.schedule.prev_stage_fraction:.0%} of episodes from "
+                  f"{self.schedule.names[k - 1]})", flush=True)
+            self.stage = k
+        return True
+
+    def _on_rollout_end(self) -> None:
+        self.logger.record("curriculum/stage", self.stage)
