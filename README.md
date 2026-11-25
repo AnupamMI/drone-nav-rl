@@ -98,21 +98,27 @@ Full tables, including the selection seeds and the clear-path subset:
 
 ### Planner tuning
 
-`scripts/tune_planner.py` runs an 18-config grid on the planner gains: repulsion
-gain {0.5, 1.5, 4}, influence distance {1.5, 2, 2.5} m, lateral gain {0.3, 0.6}.
-It runs on the **selection seeds only**, separately for each env. Both envs picked
-the same config (gain 0.5, influence 2.5 m, lateral gain 0.6), which is now in
-[configs/planner_pf.yaml](configs/planner_pf.yaml). The untuned defaults are kept in
-`planner_pf_untuned.yaml`.
+`scripts/tune_planner.py` runs a 30-config grid on the planner gains: repulsion
+gain {0.1, 0.25, 0.5, 1.5, 4}, influence distance {1.5, 2, 2.5} m, lateral gain
+{0.3, 0.6}. It runs on the **selection seeds only**, separately for each env. Both
+envs picked the same config (gain 0.5, influence 2.5 m, lateral gain 0.6), which is
+now in [configs/planner_pf.yaml](configs/planner_pf.yaml). The untuned defaults are
+kept in `planner_pf_untuned.yaml`.
 
 | Env | Untuned (selection) | Tuned (selection) | Untuned (held-out) | Tuned (held-out) | Grid range (selection) |
 |---|---|---|---|---|---|
-| easy | 95% | 97% | 97.8% | 97.8% | 92–97% |
+| easy | 95% | 97% | 97.8% | 97.8% | 83–97% |
 | default | 73% | 86% | 69.4% | 85.6% | 30–86% |
 
 Tuning matters only in clutter, and the gain carries over to held-out seeds. The
-winning repulsion gain is the lowest value in the grid, so lower gains are
-untested. Full tables: `results/final_eval/planner_tuning_env_{easy,default}.csv`.
+first grid stopped at gain 0.5, so gains 0.1 and 0.25 were added. Both are clearly
+worse: on default, the best gain-0.25 config reaches 61% and the best gain-0.1 config
+41%, because they time out (weak repulsion leaves the planner stuck against obstacles).
+The gain optimum therefore lies between the grid values, and the winner did not
+change, so the held-out rows above did not need a rerun. Influence distance 2.5 m is
+still the largest value tried. The widened grid reused the 18 earlier results
+(`--reuse`), after re-running the untuned and the previous winning config and checking
+that they matched exactly. Full tables: `results/final_eval/planner_tuning_env_{easy,default}.csv`.
 
 ### Training stability: KL early stop and learning-rate decay
 

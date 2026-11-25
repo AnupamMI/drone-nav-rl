@@ -2,11 +2,12 @@
 # Uses the same observation as the PPO policy: normalised depth image + state vector.
 # All lengths in metres, angles in degrees.
 # TUNED: repulsion.gain, repulsion.influence_dist and control.lateral_gain were chosen
-# by scripts/tune_planner.py (3x3x2 grid, 18 configs) on the 100 *selection* seeds
+# by scripts/tune_planner.py (5x3x2 grid, 30 configs) on the 100 *selection* seeds
 # [1000000000..1000000099] only; the 500 held-out seeds were never used. The same
 # config won on env_easy (97% vs 95% untuned) and env_default (86% vs 73% untuned);
-# full tables in results/final_eval/planner_tuning_env_*.csv. gain 0.5 is the lowest
-# grid value, so lower gains are untested. Every other value is a hand-set default
+# full tables in results/final_eval/planner_tuning_env_*.csv. Gains 0.1 / 0.25 are
+# worse (default: <= 61%), so 0.5 is interior; influence_dist 2.5 is the largest
+# value tried. Every other value is a hand-set default
 # that was NOT tuned (planner_pf_untuned.yaml holds the pre-tuning values).
 
 scan:
