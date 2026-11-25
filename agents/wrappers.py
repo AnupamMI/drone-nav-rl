@@ -19,6 +19,13 @@ class SeededResetWrapper(gym.Wrapper):
         self.base, self.rank, self.n_envs, self.forbidden_from = base, rank, n_envs, forbidden_from
         self.episode = 0
 
+    def get_episode_counter(self) -> int:
+        return self.episode
+
+    def set_episode_counter(self, n: int) -> None:
+        """Resume support: continue the seed sequence where a checkpoint left it."""
+        self.episode = int(n)
+
     def next_seed(self) -> int:
         return self.base + self.rank + self.n_envs * self.episode
 

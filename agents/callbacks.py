@@ -33,6 +33,15 @@ class TrainStatsCallback(BaseCallback):
         self.env_names: deque[str | None] = deque(maxlen=window)  # curriculum stage of each episode
         self.episodes = 0
 
+    def state_dict(self) -> dict:
+        return {"reasons": list(self.reasons), "terms": list(self.terms), "paths": list(self.paths),
+                "env_names": list(self.env_names), "episodes": self.episodes}
+
+    def load_state_dict(self, d: dict) -> None:
+        for k in ("reasons", "terms", "paths", "env_names"):
+            getattr(self, k).extend(d[k])
+        self.episodes = d["episodes"]
+
     def _on_training_start(self) -> None:
         self._t_last, self._n_last = time.perf_counter(), self.num_timesteps
         self._t_start = self._t_last
@@ -136,13 +145,24 @@ class NavEvalCallback(BaseCallback):
         self.best_timesteps = None
         self._last_eval = -np.inf
         self._resumed = False
+        self._wall_offset = 0.0
         self.pool = None
+
+    def state_dict(self) -> dict:
+        return {"best": self.best, "best_timesteps": self.best_timesteps, "last_eval": self._last_eval,
+                "wall_s": time.perf_counter() - self._t0}
+
+    def load_state_dict(self, d: dict) -> None:
+        """Resume: keep the existing CSVs (no header, no step-0 eval), keep the best score."""
+        self.best, self.best_timesteps, self._last_eval = tuple(d["best"]), d["best_timesteps"], d["last_eval"]
+        self._wall_offset = d["wall_s"]
+        self._resumed = True
 
     def csv_path(self, name: str) -> Path:
         return self.run_dir / f"{name}.csv"
 
     def _on_training_start(self) -> None:
-        self._t0 = time.perf_counter()
+        self._t0 = time.perf_counter() - self._wall_offset  # wall_s continues across a resume
         self.pool = make_pool(self.n_workers)
         if self._resumed:
             return

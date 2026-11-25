@@ -62,7 +62,10 @@ def test_tiny_training_run(tmp_path):
     run = tmp_path / "runs" / "tiny"
     for f in ("config.yaml", "git.txt", "eval.csv", "best_model.zip", "final_model.zip", "vecnormalize.pkl"):
         assert (run / f).exists(), f
-    assert list((run / "checkpoints").glob("ppo_*_steps.zip"))
+    ck = sorted((run / "checkpoints").glob("step_*"))
+    assert ck and all((d / f).exists() for d in ck for f in ("model.zip", "vecnormalize.pkl", "state.pt"))
+    assert (run / "checkpoints" / "latest").read_text().strip() == ck[-1].name
+    assert (run / "train_done.txt").exists()
     assert list((run / "tb").rglob("events.out.tfevents.*"))
     saved = yaml.safe_load((run / "config.yaml").read_text())
     assert saved["train"]["n_envs"] == 2 and saved["env"]["obstacles"]["count_range"] == [0, 3]
