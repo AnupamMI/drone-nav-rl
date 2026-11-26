@@ -1,0 +1,54 @@
+[
+  {
+    "rule": "clear_path",
+    "seed": 1000001031,
+    "gif": "demo/clear_path_seed1000001031.gif",
+    "mp4": "demo/videos/clear_path_seed1000001031.mp4",
+    "gif_bytes": 328940,
+    "gif_width": 960,
+    "outcomes": {
+      "ppo": "success (108 steps)",
+      "planner": "success (117 steps)",
+      "go_to_goal": "success (118 steps)"
+    }
+  },
+  {
+    "rule": "blocked_path",
+    "seed": 1000001001,
+    "gif": "demo/blocked_path_seed1000001001.gif",
+    "mp4": "demo/videos/blocked_path_seed1000001001.mp4",
+    "gif_bytes": 382576,
+    "gif_width": 960,
+    "outcomes": {
+      "ppo": "success (120 steps)",
+      "planner": "success (194 steps)",
+      "go_to_goal": "collision (64 steps)"
+    }
+  },
+  {
+    "rule": "planner_stalls",
+    "seed": 1000001005,
+    "gif": "demo/planner_stalls_seed1000001005.gif",
+    "mp4": "demo/videos/planner_stalls_seed1000001005.mp4",
+    "gif_bytes": 535769,
+    "gif_width": 960,
+    "outcomes": {
+      "ppo": "success (136 steps)",
+      "planner": "timeout (600 steps)",
+      "go_to_goal": "collision (51 steps)"
+    }
+  },
+  {
+    "rule": "ppo_collides",
+    "seed": 1000001034,
+    "gif": "demo/ppo_collides_seed1000001034.gif",
+    "mp4": "demo/videos/ppo_collides_seed1000001034.mp4",
+    "gif_bytes": 438396,
+    "gif_width": 960,
+    "outcomes": {
+      "ppo": "collision (147 steps)",
+      "planner": "success (269 steps)",
+      "go_to_goal": "collision (154 steps)"
+    }
+  }
+]
