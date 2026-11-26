@@ -1,0 +1,290 @@
+{
+  "args": {
+    "server": "192.168.1.27:5555",
+    "mode": "realtime",
+    "deadline_ms": 40.0,
+    "extra_delay_ms": 0.0,
+    "seeds": "1000001000:100",
+    "env": "configs/env_default.yaml",
+    "depth_dtype": "float32",
+    "out": "results\\hil\\laptop_realtime100",
+    "record_seeds": "",
+    "reference": "results\\deploy\\curriculum_s1\\task_episodes.csv",
+    "reference_policy": "trt_fp16",
+    "token": null
+  },
+  "server": {
+    "backend": "trt_fp16",
+    "onnx_sha256": "f3edd468135fc3f05a1514f12e221b1f6315bb3818c99fe88b1dcf7e2f6afd3b",
+    "model": "runs/curriculum_s1/final_model.zip",
+    "git_commit": "7622fe8",
+    "engine_precision": "fp16",
+    "engine_sha256": "d043e348907f0c27918730f2573caf30e3f9ac9c9d683afbb7e41e886f7ddaa8",
+    "tensorrt": "10.3.0",
+    "obs_spec": {
+      "depth_shape": [
+        1,
+        64,
+        64
+      ],
+      "state_dim": 7,
+      "dtype": "float32"
+    }
+  },
+  "n_episodes": 100,
+  "n_steps": 13831,
+  "task": {
+    "success_rate": 0.89,
+    "collision_rate": 0.11,
+    "out_of_bounds_rate": 0.0,
+    "timeout_rate": 0.0,
+    "n_episodes": 100,
+    "mean_return": 12.92017034964354,
+    "mean_steps": 138.31,
+    "mean_path_length": 7.748529550698506,
+    "mean_path_length_success": 7.970295021936781,
+    "path_efficiency_success": 0.8901418374637028,
+    "success_ci95": [
+      0.8136853697209698,
+      0.9374586804477487
+    ],
+    "collision_ci95": [
+      0.06254131955225126,
+      0.18631463027903022
+    ]
+  },
+  "latency": {
+    "rtt_ms": {
+      "n": 11609,
+      "mean": 24.73793508497615,
+      "p50": 24.50709999538958,
+      "p95": 29.65810000896454,
+      "p99": 38.103716033510864,
+      "max": 51.325000007636845
+    },
+    "server_queue_ms": {
+      "n": 11609,
+      "mean": 0.07968710758893961,
+      "p50": 0.061726,
+      "p95": 0.1707776,
+      "p99": 0.17896891999999998,
+      "max": 0.517068
+    },
+    "infer_ms": {
+      "n": 11609,
+      "mean": 0.9521736854164873,
+      "p50": 0.805761,
+      "p95": 1.4451556000000003,
+      "p99": 3.7384406800000005,
+      "max": 6.259539
+    },
+    "network_ms": {
+      "n": 11609,
+      "mean": 23.70607429197072,
+      "p50": 23.48358696810481,
+      "p95": 28.577587993789198,
+      "p99": 36.98413839981814,
+      "max": 50.456844007636846
+    },
+    "sim_ms": {
+      "n": 13831,
+      "mean": 5.838037675799121,
+      "p50": 5.819099955260754,
+      "p95": 7.058050017803907,
+      "p99": 8.137589989928534,
+      "max": 30.54780000820756
+    },
+    "start_late_ms": {
+      "n": 13831,
+      "mean": 16.817610608020573,
+      "p50": 0.0012011732906103134,
+      "p95": 134.4384002732113,
+      "p99": 290.12381116044793,
+      "max": 919.021200039424
+    },
+    "loop_ms": {
+      "n": 11609,
+      "mean": 30.632590472610005,
+      "p50": 30.53439996438101,
+      "p95": 35.76570001896471,
+      "p99": 44.12897599395365,
+      "max": 69.4511000183411
+    }
+  },
+  "period_ms": 50.0,
+  "period_share": {
+    "mean": 0.494758701699523,
+    "p50": 0.4901419999077916,
+    "p95": 0.5931620001792908,
+    "p99": 0.7620743206702173,
+    "max": 1.026500000152737
+  },
+  "loop_period_share": {
+    "mean": 0.6126518094522001,
+    "p50": 0.6106879992876202,
+    "p95": 0.7153140003792942,
+    "p99": 0.882579519879073,
+    "max": 1.3890220003668219
+  },
+  "deadline_miss_rate": 0.16065360422239897,
+  "rtt_missing": 2222,
+  "vs_reference": {
+    "n": 100,
+    "same_reason": 88,
+    "same_reason_and_steps": 44,
+    "changed": [
+      {
+        "seed": 1000001017,
+        "a": [
+          "success",
+          119
+        ],
+        "b": [
+          "collision",
+          75
+        ]
+      },
+      {
+        "seed": 1000001034,
+        "a": [
+          "collision",
+          147
+        ],
+        "b": [
+          "success",
+          168
+        ]
+      },
+      {
+        "seed": 1000001041,
+        "a": [
+          "collision",
+          115
+        ],
+        "b": [
+          "success",
+          136
+        ]
+      },
+      {
+        "seed": 1000001045,
+        "a": [
+          "success",
+          166
+        ],
+        "b": [
+          "collision",
+          113
+        ]
+      },
+      {
+        "seed": 1000001051,
+        "a": [
+          "success",
+          137
+        ],
+        "b": [
+          "collision",
+          33
+        ]
+      },
+      {
+        "seed": 1000001052,
+        "a": [
+          "success",
+          110
+        ],
+        "b": [
+          "collision",
+          56
+        ]
+      },
+      {
+        "seed": 1000001054,
+        "a": [
+          "success",
+          125
+        ],
+        "b": [
+          "collision",
+          50
+        ]
+      },
+      {
+        "seed": 1000001058,
+        "a": [
+          "collision",
+          109
+        ],
+        "b": [
+          "success",
+          147
+        ]
+      },
+      {
+        "seed": 1000001067,
+        "a": [
+          "collision",
+          89
+        ],
+        "b": [
+          "success",
+          127
+        ]
+      },
+      {
+        "seed": 1000001076,
+        "a": [
+          "success",
+          181
+        ],
+        "b": [
+          "collision",
+          165
+        ]
+      },
+      {
+        "seed": 1000001081,
+        "a": [
+          "success",
+          110
+        ],
+        "b": [
+          "collision",
+          62
+        ]
+      },
+      {
+        "seed": 1000001089,
+        "a": [
+          "success",
+          164
+        ],
+        "b": [
+          "collision",
+          63
+        ]
+      }
+    ]
+  },
+  "reference_on_same_seeds": {
+    "n": 100,
+    "success_rate": 0.93,
+    "success_ci95": [
+      0.8625032899347025,
+      0.965681175635936
+    ],
+    "collision_rate": 0.07,
+    "collision_ci95": [
+      0.034318824364064096,
+      0.13749671006529757
+    ]
+  },
+  "wall_s": 697.0753266999964,
+  "client_platform": {
+    "system": "Windows",
+    "release": "10",
+    "machine": "AMD64",
+    "python": "3.10.22"
+  }
+}

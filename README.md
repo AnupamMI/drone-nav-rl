@@ -778,9 +778,10 @@ python scripts/render_demo.py --server 127.0.0.1:5555   # demo GIFs (needs resul
 
 ## Real hardware-in-the-loop (laptop + Orin)
 
-**Not run yet: every result cell below marked TBD.** The simulator client
-(`hil.client`) runs on a Windows laptop and the policy server (`hil.server`,
-TensorRT FP16, seed 1 final) on the Orin, over the home network.
+**Measured on 2026-11-26**, one session, on my home Wi-Fi. The simulator client
+(`hil.client`) runs on a Windows 10 laptop (Python 3.10) and the policy server
+(`hil.server`, TensorRT FP16, seed 1 final, commit `7622fe8`) on the Orin. Raw
+results: [results/hil_laptop/](results/hil_laptop/).
 - **Laptop:** needs no PyTorch, ONNX Runtime or TensorRT. Its setup (conda env
   `dronenav_client`, PyBullet, gym-pybullet-drones at the same pinned commit) is in
   [docs/laptop_setup.md](docs/laptop_setup.md).
@@ -833,32 +834,111 @@ python -m hil.client --server <ORIN_IP>:5555 --mode realtime --deadline-ms 40 --
 `scripts\run_client.bat check|echo|lockstep20|lockstep100|realtime100 <ORIN_IP>:5555`
 runs the same commands.
 
-**Network only** (`hil.net_echo`: same framing, no inference), round trip in ms
-(mean / p50 / p99). The loopback row was measured on the Orin, client and server on
-the same machine ([results/hil/orin_loopback_echo.json](results/hil/orin_loopback_echo.json)):
+*As run:* the 100-seed lockstep run was replaced by all 500 held-out seeds
+(`--mode lockstep --seeds heldout`, same reference arguments). The other runs used
+the commands above. Each `summary.json` records the exact arguments.
 
-| Link | 64 B, back to back | float32 OBS (16 KiB), back to back | float32 OBS, paced at 20 Hz |
+**Network only** (`hil.net_echo`: same framing, no inference), round trip in ms,
+mean / p50 / p95 / p99 / max. Sample counts are in brackets. The loopback column was
+measured on the Orin, with client and server on the same machine
+([results/hil/orin_loopback_echo.json](results/hil/orin_loopback_echo.json)). The
+Wi-Fi column is laptop → Orin
+([results/hil_laptop/laptop_echo.json](results/hil_laptop/laptop_echo.json)):
+
+| Payload | Pacing (n) | Orin loopback | Laptop → Orin, home Wi-Fi |
 |---|---|---|---|
-| Orin loopback | 0.07 / 0.07 / 0.09 | 0.08 / 0.08 / 0.09 | 0.30 / 0.32 / 0.41 |
-| Laptop → Orin, Wi-Fi | TBD | TBD | TBD |
+| 64 B | back to back (500) | 0.07 / 0.07 / 0.08 / 0.09 / 0.13 | 5.0 / 3.9 / 6.7 / 11.0 / 215.1 |
+| 64 B | 20 Hz (200) | 0.32 / 0.34 / 0.37 / 0.39 / 0.43 | 8.0 / 4.3 / 13.4 / 70.7 / 322.5 |
+| OBS float16 depth (8,220 B) | back to back (500) | 0.08 / 0.08 / 0.09 / 0.11 / 0.17 | 19.6 / 22.8 / 26.7 / 212.2 / 253.0 |
+| OBS float16 depth (8,220 B) | 20 Hz (200) | 0.34 / 0.36 / 0.41 / 0.46 / 0.48 | 15.6 / 6.0 / 28.5 / 91.8 / 335.1 |
+| OBS float32 depth (16,412 B) | back to back (500) | 0.08 / 0.08 / 0.08 / 0.09 / 0.14 | 19.6 / 14.5 / 26.9 / 232.7 / 465.1 |
+| OBS float32 depth (16,412 B) | 20 Hz (200) | 0.30 / 0.32 / 0.39 / 0.41 / 0.46 | 21.4 / 23.5 / 27.2 / 30.4 / 33.0 |
 
-**Held-out results**, first 20 / 100 held-out env_default seeds. The Orin rows are
-measured (the same seeds from the single-machine lockstep run):
+- **The network is the main source of latency.** On loopback every round trip is
+  under 0.5 ms. Over Wi-Fi the means are 5 to 21 ms.
+- In the HIL runs, server queue plus inference averaged about 1 ms of a roughly
+  25 ms round trip (latency table below).
+- The Wi-Fi tail (max 215 to 465 ms per configuration) was measured on my home
+  Wi-Fi only, in one session. It is not a property of the protocol or the Orin, and
+  another network can behave differently.
+- At n = 200, the p99 is close to the second-largest sample.
 
-| Run | Seeds | Success [95% CI] | Collision [95% CI] | Deadline misses |
-|---|---|---|---|---|
-| Orin client + Orin server, lockstep | 20 | 100% [83.9, 100] | 0% [0, 16.1] | – |
-| Orin client + Orin server, lockstep | 100 | 93% [86.3, 96.6] | 7% [3.4, 13.7] | – |
-| Laptop client + Orin server, lockstep | 20 | TBD | TBD | – |
-| Laptop client + Orin server, lockstep | 100 | TBD | TBD | – |
-| Laptop client + Orin server, realtime 20 Hz | 100 | TBD | TBD | TBD |
+**Held-out results**, env_default held-out seeds. The reference is the local
+TensorRT FP16 evaluation of the same engine on the Orin
+([results/deploy/curriculum_s1/task_episodes.csv](results/deploy/curriculum_s1/task_episodes.csv),
+`trt_fp16`). The Orin client + Orin server runs matched it on 500 / 500 episodes.
+"Same outcome" compares the end reason seed by seed.
 
-**Latency over the LAN** (laptop client clock):
-
-| Run | RTT mean / p50 / p95 / p99 (ms) | Server inference mean (ms) | Network + serialisation mean (ms) | Laptop sim step mean (ms) | Share of the 50 ms period (RTT mean / p99) |
+| Run | Seeds | Success [95% CI] | Collision [95% CI] | Same outcome as reference | Deadline misses |
 |---|---|---|---|---|---|
-| Laptop lockstep, 100 seeds | TBD | TBD | TBD | TBD | TBD |
-| Laptop realtime 20 Hz, 100 seeds | TBD | TBD | TBD | TBD | TBD |
+| Reference (Orin, local TensorRT FP16) | first 20 | 100% [83.9, 100] | 0% [0, 16.1] | – | – |
+| Laptop client + Orin server, lockstep | first 20 | 100% [83.9, 100] | 0% [0, 16.1] | 20 / 20 | – |
+| Reference (Orin, local TensorRT FP16) | all 500 | 94.8% [92.5, 96.4] | 5.2% [3.6, 7.5] | – | – |
+| Laptop client + Orin server, lockstep | all 500 | 95.2% [93.0, 96.8] | 4.8% [3.2, 7.0] | 488 / 500 | – |
+| Reference (Orin, local TensorRT FP16) | first 100 | 93.0% [86.3, 96.6] | 7.0% [3.4, 13.7] | – | – |
+| Laptop client + Orin server, lockstep (subset of the 500 run) | first 100 | 95.0% [88.8, 97.8] | 5.0% [2.2, 11.2] | – | – |
+| Laptop client + Orin server, realtime 20 Hz, deadline 40 ms | first 100 | 89.0% [81.4, 93.7] | 11.0% [6.3, 18.6] | 88 / 100 | 2222 / 13831 steps (16.1%) |
+
+- **Lockstep, 500 seeds:** the success and collision rates are close to the
+  reference (95.2% vs 94.8%, 4.8% vs 5.2%), and the intervals overlap.
+- **12 seeds end differently from the reference**, and the changes go both ways:
+  - 7 seeds went from collision to success: 1000001034, 1000001041, 1000001067,
+    1000001127, 1000001185, 1000001238, 1000001302.
+  - 5 seeds went from success to collision: 1000001070, 1000001112, 1000001168,
+    1000001193, 1000001374.
+  - Even among the first 20 seeds, where all outcomes match, 3 of 20 episodes end
+    at a different step.
+- **Untested hypothesis** for those differences: the laptop runs a different
+  PyBullet build (conda-forge "3.25" on Windows instead of pip 3.2.7). No run has
+  isolated this.
+- **Realtime, 100 seeds:** 89.0% success vs 93.0% for the reference on the same
+  seeds. The **intervals overlap at 100 seeds, no degradation claim is made.**
+- 3 of the 12 seeds that change in realtime (1000001034, 1000001041, 1000001067)
+  also change in lockstep, where no deadline is involved.
+- **"Deadline misses" in lockstep is not meaningful.** Lockstep has no deadline (the
+  client waits for every ACT), so the miss counter is always 0. The `deadline_ms`
+  value that `summary.json` records for these runs is unused.
+
+**Latency over the LAN** (laptop client clock; per-step stats from `steps.csv.gz`):
+
+| Run | Steps with an RTT | RTT mean / p50 / p95 / p99 / max (ms) | Server queue + inference mean (ms) | Network + serialisation mean (ms) | Laptop sim step mean (ms) | RTT as share of the 50 ms period (mean / p99) |
+|---|---|---|---|---|---|---|
+| Laptop lockstep, 500 seeds | 68183 / 68183 | 24.6 / 24.0 / 29.9 / 236.4 / 1199.2 | 0.10 + 1.13 | 23.4 | 5.7 | 49% / 473% |
+| Laptop realtime 20 Hz, 100 seeds | 11609 / 13831 (on-time ACTs only) | 24.7 / 24.5 / 29.7 / 38.1 / 51.3 | 0.08 + 0.95 | 23.7 | 5.8 | 49% / 76% |
+
+**What the realtime deadline measures**, from `hil/client.py`:
+- **Where the clock starts:** the 40 ms deadline counts from the *scheduled* start of
+  each 50 ms period, not from when the OBS is sent. The schedule is a fixed 50 ms
+  grid that starts after `env.reset` and does not reset when a step runs late.
+- **Where it stops:** when `select` first reports the socket readable.
+- **What it covers:** how late the period started (overrun of the previous step's
+  round trip and `env.step`, which includes the depth render); draining the previous
+  step's late ACT, if any; serialising and sending the OBS; the network both ways;
+  and the server's queue and inference.
+- **What it does not cover:** this step's own `env.step`, which runs after the
+  action is chosen.
+
+**Why the RTT stats and the miss count look inconsistent.** The realtime RTT stats
+(mean 24.7, p99 38.1 ms) and the 16.1% miss rate do not contradict each other:
+- **The RTT stats cover only on-time steps.** A missed step logs no RTT, so 2222
+  steps are absent from the RTT stats, exactly the number of misses. Those stats
+  describe the round trips that made the deadline, not the round trips overall.
+- **The unpaced lockstep run shows the full distribution on the same link:**
+  2.66% of RTTs exceed 40 ms, 1.34% exceed 100 ms, and the maximum is 1199 ms.
+- **Every step that starts 40 ms or more late is a certain miss.** By then the
+  deadline has already passed when the OBS is sent. In the log, 1347 of the 2222
+  misses are such steps (100% of the steps that started that late).
+- 446 more misses started 1 to 40 ms late, with a shortened budget. 429 started on
+  time. 108 of those 429 also had to drain the previous step's late ACT first.
+- **Misses come in runs:** 86.3% of the steps after a miss also miss, against 2.8%
+  after an on-time step. There are 324 runs; 88 are a single step and the longest
+  is 52 steps.
+- *Hypothesis, not tested:* each Wi-Fi stall of the kind shown in the echo tail
+  pushes the client behind the fixed schedule, and it misses deadlines until it
+  catches up. The data fit this, but no run has isolated it.
+- *Not explained:* 84 steps were counted on time although their RTT exceeded 40 ms
+  (max 51.3 ms). One possibility is that the `select` timeout overshoots on
+  Windows; this is not confirmed.
 
 ## Limitations
 
