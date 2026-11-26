@@ -778,8 +778,10 @@ python scripts/render_demo.py --server 127.0.0.1:5555   # demo GIFs (needs resul
 
 ## Real hardware-in-the-loop (laptop + Orin)
 
-**Measured on 2026-11-26**, one session, on my home Wi-Fi. The simulator client
-(`hil.client`) runs on a Windows 10 laptop (Python 3.10) and the policy server
+**Measured on 2026-11-26 (IST), all runs within about 80 minutes**, on my home
+Wi-Fi. Per the Orin server log, the echo test ran at about 17:20 and the realtime
+run ended at 18:35, all against one continuous `hil.server` process. The simulator
+client (`hil.client`) runs on a Windows 11 laptop (Python 3.10) and the policy server
 (`hil.server`, TensorRT FP16, seed 1 final, commit `7622fe8`) on the Orin. Raw
 results: [results/hil_laptop/](results/hil_laptop/).
 - **Laptop:** needs no PyTorch, ONNX Runtime or TensorRT. Its setup (conda env
@@ -807,7 +809,7 @@ platform (CPU, OS, compiler, PyBullet build). On Windows, conda-forge's PyBullet
   intervals, not by per-episode identity**.
 - On the same machine (Orin client + Orin server) all runs above matched the local
   engine run on **500 / 500** episodes, outcome and step count.
-- With 100 seeds the intervals are wide (about ±5 pp), so only large differences
+- With 100 seeds the intervals are wide (about ±5 to 6 pp), so only large differences
   would show.
 
 **Commands.** On the Orin:
@@ -839,7 +841,7 @@ runs the same commands.
 the commands above. Each `summary.json` records the exact arguments.
 
 **Network only** (`hil.net_echo`: same framing, no inference), round trip in ms,
-mean / p50 / p95 / p99 / max. Sample counts are in brackets. The loopback column was
+mean / p50 / p95 / p99 / max. Sample counts are in parentheses. The loopback column was
 measured on the Orin, with client and server on the same machine
 ([results/hil/orin_loopback_echo.json](results/hil/orin_loopback_echo.json)). The
 Wi-Fi column is laptop → Orin
@@ -859,14 +861,18 @@ Wi-Fi column is laptop → Orin
 - In the HIL runs, server queue plus inference averaged about 1 ms of a roughly
   25 ms round trip (latency table below).
 - The Wi-Fi tail (max 215 to 465 ms per configuration) was measured on my home
-  Wi-Fi only, in one session. It is not a property of the protocol or the Orin, and
-  another network can behave differently.
-- At n = 200, the p99 is close to the second-largest sample.
+  Wi-Fi only, and another network can behave differently.
+- Orin loopback shows no such tail. Which part of the Wi-Fi path causes it
+  (laptop, router or the Orin's network interface) was not measured.
+- At n = 200, the p99 falls between the third- and second-largest samples.
 
 **Held-out results**, env_default held-out seeds. The reference is the local
 TensorRT FP16 evaluation of the same engine on the Orin
 ([results/deploy/curriculum_s1/task_episodes.csv](results/deploy/curriculum_s1/task_episodes.csv),
-`trt_fp16`). The Orin client + Orin server runs matched it on 500 / 500 episodes.
+`trt_fp16`). All three single-machine runs (Orin client + Orin server: lockstep,
+lockstep with float16 depth, and realtime; see
+[results/hil/](results/hil/)) matched it on 500 / 500 episodes, outcome and step
+count.
 "Same outcome" compares the end reason seed by seed.
 
 | Run | Seeds | Success [95% CI] | Collision [95% CI] | Same outcome as reference | Deadline misses |
@@ -890,9 +896,10 @@ TensorRT FP16 evaluation of the same engine on the Orin
     1000001185, 1000001238, 1000001302.
   - success → collision: 1000001070, 1000001112, 1000001168, 1000001193,
     1000001374.
-- **Untested hypothesis** for those differences: the laptop runs a different
-  PyBullet build (conda-forge "3.25" on Windows instead of pip 3.2.7). No run has
-  isolated this.
+- **Untested hypothesis** for those differences: the two machines run different
+  PyBullet builds. The laptop has PyBullet 3.2.5 from conda-forge on x86 Windows
+  (package version "3.25"); the Orin has pip PyBullet 3.2.7 on ARM (aarch64). No
+  run has isolated this.
 - **Realtime, 100 seeds:** 89.0% success vs 93.0% for the reference on the same
   seeds. The **intervals overlap at 100 seeds, no degradation claim is made.**
 - 3 of the 12 seeds that change in realtime (1000001034, 1000001041, 1000001067)
@@ -930,8 +937,8 @@ TensorRT FP16 evaluation of the same engine on the Orin
 - **Every step that starts 40 ms or more late is a certain miss.** By then the
   deadline has already passed when the OBS is sent. In the log, 1347 of the 2222
   misses are such steps (100% of the steps that started that late).
-- 446 more misses started 1 to 40 ms late, with a shortened budget. 429 started on
-  time. 108 of those 429 also had to drain the previous step's late ACT first.
+- 446 more misses started 1 to 40 ms late, with a shortened budget. 429 started less
+  than 1 ms late. 108 of those 429 also had to drain the previous step's late ACT first.
 - **Misses come in runs:** 86.3% of the steps after a miss also miss, against 2.8%
   after an on-time step. There are 324 runs; 88 are a single step and the longest
   is 52 steps.
@@ -951,7 +958,8 @@ TensorRT FP16 evaluation of the same engine on the Orin
   my home Wi-Fi: lockstep on all 500 held-out seeds and realtime (20 Hz, 40 ms
   deadline) on the first 100. See "Real hardware-in-the-loop (laptop + Orin)".
   Limits of that measurement:
-  - **One network:** a single home Wi-Fi in a single session. Its latency tail
+  - **One network:** a single home Wi-Fi network, with all runs within about 80
+    minutes on 2026-11-26 (IST). Its latency tail
     (echo max 215 to 465 ms) may not carry over to other networks.
   - **Realtime ran only 100 seeds.** The 95% intervals are 10 to 12 pp wide in
     total, so only large changes in success or collision would show.
@@ -962,8 +970,9 @@ TensorRT FP16 evaluation of the same engine on the Orin
     their RTT exceeded 40 ms (max 51.3 ms).
   - **`late_by_ms` is logged one row off on missed steps:** the value on a missed
     step is the lateness of the previous step's ACT. The code is unchanged.
-  - **The 12 lockstep seeds that end differently** have no confirmed cause. A
-    different PyBullet build is an untested hypothesis.
+  - **The 12 lockstep seeds that end differently** have no confirmed cause. An
+    untested hypothesis is the different PyBullet build: 3.2.5 from conda-forge
+    on x86 Windows vs pip 3.2.7 on the Orin (ARM).
   - **The injected-delay sweep (`--extra-delay-ms`) has not been run.**
 - Depth comes from a perfect simulated camera. Real depth sensors add noise, holes
   and latency, which will be only partly modeled (if at all).
