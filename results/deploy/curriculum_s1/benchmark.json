@@ -1,0 +1,2463 @@
+{
+  "model": "runs/curriculum_s1/final_model.zip",
+  "system": {
+    "time": "2026-11-26T11:20:28.731442",
+    "nvpmodel": "NV Power Mode: MAXN",
+    "clocks": {
+      "cpu": {
+        "cpu0": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu1": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu10": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu11": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu2": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu3": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu4": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu5": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu6": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu7": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu8": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu9": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        }
+      },
+      "gpu": {
+        "governor": "nvhost_podgov",
+        "cur_freq": "1300500000",
+        "min_freq": "1300500000",
+        "max_freq": "1300500000",
+        "hw_max": "1300500000"
+      },
+      "cpu_locked": true,
+      "gpu_locked": true,
+      "clocks_locked": true,
+      "emc": "not readable without root",
+      "fan_pwm": "70"
+    },
+    "l4t": "# R36 (release), REVISION: 4.7, GCID: 42132812, BOARD: generic, EABI: aarch64, DATE: Thu Sep 18 22:54:44 UTC 2025\n# KERNEL_VARIANT: oot\nTARGET_USERSPACE_LIB_DIR=nvidia\nTARGET_USERSPACE_LIB_DIR_PATH=usr/lib/aarch64-linux-gnu/nvidia",
+    "python": "3.10.22",
+    "torch": "2.11.0",
+    "tensorrt": "10.3.0",
+    "onnxruntime": "1.23.2",
+    "git_commit": "3f49910",
+    "clocks_after": {
+      "cpu": {
+        "cpu0": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu1": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu10": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu11": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu2": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu3": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu4": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu5": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu6": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu7": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu8": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        },
+        "cpu9": {
+          "governor": "schedutil",
+          "cur": "2201600",
+          "min": "2201600",
+          "max": "2201600",
+          "hw_max": "2201600"
+        }
+      },
+      "gpu": {
+        "governor": "nvhost_podgov",
+        "cur_freq": "1300500000",
+        "min_freq": "1300500000",
+        "max_freq": "1300500000",
+        "hw_max": "1300500000"
+      },
+      "cpu_locked": true,
+      "gpu_locked": true,
+      "clocks_locked": true,
+      "emc": "not readable without root",
+      "fan_pwm": "70"
+    }
+  },
+  "config": {
+    "model": "runs/curriculum_s1/final_model.zip",
+    "out_dir": "deploy/artifacts/curriculum_s1",
+    "results_dir": "results/deploy/curriculum_s1",
+    "record": {
+      "env_config": "configs/env_default.yaml",
+      "every_k_steps": 4,
+      "max_samples": 4096,
+      "calibration": {
+        "start": 1010000,
+        "count": 64
+      },
+      "agreement": {
+        "start": 1000004000,
+        "count": 64
+      }
+    },
+    "engine": {
+      "opt_batch": 1,
+      "max_batch": 8,
+      "workspace_mb": 512,
+      "int8_calib_batch": 64,
+      "int8_fp16_fallback": true,
+      "allow_tf32": false,
+      "int8_force_layers": true
+    },
+    "benchmark": {
+      "warmup_iters": 300,
+      "iters": 3000,
+      "power_seconds": 20,
+      "power_interval_ms": 100,
+      "idle_seconds": 10,
+      "backends": [
+        "torch_cuda_fp32",
+        "ort_cpu_fp32",
+        "trt_fp32",
+        "trt_fp16",
+        "trt_int8"
+      ]
+    },
+    "agreement_tolerance": {
+      "trt_fp32": 0.001,
+      "trt_fp16": 0.02,
+      "trt_int8": 0.1,
+      "ort_cpu_fp32": 0.0001
+    },
+    "task": {
+      "env_config": "configs/env_default.yaml",
+      "seeds": {
+        "start": 1000001000,
+        "count": 500
+      },
+      "n_workers": 4,
+      "max_success_drop": 1.0,
+      "max_collision_rise": 1.0,
+      "reference_episodes": {
+        "path": "results/final_eval/curriculum_s1/env_default/episodes.csv",
+        "policy": "ppo_curriculum_s1_final"
+      }
+    }
+  },
+  "agreement_obs": 2218,
+  "engines": {
+    "fp32": {
+      "precision": "fp32",
+      "tensorrt": "10.3.0",
+      "opt_batch": 1,
+      "max_batch": 8,
+      "workspace_mb": 512,
+      "int8_fp16_fallback": null,
+      "int8_force_layers": null,
+      "allow_tf32": false,
+      "calibration_samples": null,
+      "engine_bytes": 980140,
+      "path": "/home/jetson/drone-nav-rl/deploy/artifacts/curriculum_s1/actor_fp32.engine",
+      "build_s": 8.5,
+      "layer_precision_counts": {
+        "fp32": 9
+      }
+    },
+    "fp16": {
+      "precision": "fp16",
+      "tensorrt": "10.3.0",
+      "opt_batch": 1,
+      "max_batch": 8,
+      "workspace_mb": 512,
+      "int8_fp16_fallback": null,
+      "int8_force_layers": null,
+      "allow_tf32": false,
+      "calibration_samples": null,
+      "engine_bytes": 750492,
+      "path": "/home/jetson/drone-nav-rl/deploy/artifacts/curriculum_s1/actor_fp16.engine",
+      "build_s": 27.2,
+      "layer_precision_counts": {
+        "fp16": 9
+      }
+    },
+    "int8": {
+      "precision": "int8",
+      "tensorrt": "10.3.0",
+      "opt_batch": 1,
+      "max_batch": 8,
+      "workspace_mb": 512,
+      "int8_fp16_fallback": true,
+      "int8_force_layers": true,
+      "allow_tf32": false,
+      "calibration_samples": 2176,
+      "engine_bytes": 423140,
+      "path": "/home/jetson/drone-nav-rl/deploy/artifacts/curriculum_s1/actor_int8.engine",
+      "build_s": 29.2,
+      "layer_precision_counts": {
+        "int8": 9
+      },
+      "calibration_seeds": {
+        "start": 1010000,
+        "count": 64
+      }
+    }
+  },
+  "backends": {
+    "torch_cuda_fp32": {
+      "agreement": {
+        "n": 2218,
+        "max_abs": 6.556510925292969e-07,
+        "p99_abs": 3.2782554626464844e-07,
+        "mean_abs": 4.4153214417974596e-08,
+        "tolerance": null,
+        "pass": null
+      },
+      "latency": {
+        "total": {
+          "n": 3000,
+          "mean_ms": 3.0735753640910843,
+          "p50_ms": 2.7177109877811745,
+          "p95_ms": 5.450920744624454,
+          "p99_ms": 6.56210885994369,
+          "max_ms": 7.699267996940762,
+          "fps": 325.353987308432
+        },
+        "preprocess": {
+          "n": 3000,
+          "mean_ms": 0.005204494397427577,
+          "p50_ms": 0.005023000994697213,
+          "p95_ms": 0.006496004061773419,
+          "p99_ms": 0.007807320653228081,
+          "max_ms": 0.02025499998126179,
+          "fps": 192141.62292004187
+        },
+        "inference": {
+          "n": 3000,
+          "mean_ms": 3.0392588113900274,
+          "p50_ms": 2.685536499484442,
+          "p95_ms": 5.417384252359625,
+          "p99_ms": 6.522893247165482,
+          "max_ms": 7.645029996638186,
+          "fps": 329.0275893097247
+        },
+        "postprocess": {
+          "n": 3000,
+          "mean_ms": 0.029112058303629357,
+          "p50_ms": 0.027103000320494175,
+          "p95_ms": 0.04031800199300051,
+          "p99_ms": 0.05110358993988481,
+          "max_ms": 0.08146799518726766,
+          "fps": 34350.02738625772
+        }
+      },
+      "power": {
+        "n": 180,
+        "rails_mw": {
+          "VDD_CPU_CV": 3816.011111111111,
+          "VDD_GPU_SOC": 9501.844444444445,
+          "VIN_SYS_5V0": 5792.094444444445
+        },
+        "total_mw": 19109.95,
+        "gpu_util_mean": 71.84444444444445,
+        "temp_max_c": 54.218,
+        "decisions_per_s": 319.95,
+        "total_w": 19.10995,
+        "above_idle_w": 1.6517147058823554,
+        "mj_per_decision_total": 59.727926238474765,
+        "mj_per_decision_above_idle": 5.162415083239117
+      }
+    },
+    "ort_cpu_fp32": {
+      "agreement": {
+        "n": 2218,
+        "max_abs": 7.748603820800781e-07,
+        "p99_abs": 3.1773015507496893e-07,
+        "mean_abs": 4.3081595180183285e-08,
+        "tolerance": 0.0001,
+        "pass": true
+      },
+      "latency": {
+        "total": {
+          "n": 3000,
+          "mean_ms": 0.2678343879136567,
+          "p50_ms": 0.2641299943206832,
+          "p95_ms": 0.29118660240783356,
+          "p99_ms": 0.3056303957419001,
+          "max_ms": 0.41386600059922785,
+          "fps": 3733.650513624022
+        },
+        "preprocess": {
+          "n": 3000,
+          "mean_ms": 0.003255293956802537,
+          "p50_ms": 0.0031999952625483274,
+          "p95_ms": 0.0038720027077943087,
+          "p99_ms": 0.0042563230090308865,
+          "max_ms": 0.015583005733788013,
+          "fps": 307191.91976820264
+        },
+        "inference": {
+          "n": 3000,
+          "mean_ms": 0.24967171412329967,
+          "p50_ms": 0.24657900212332606,
+          "p95_ms": 0.26846600012504496,
+          "p99_ms": 0.2804691933852154,
+          "max_ms": 0.38762799522373825,
+          "fps": 4005.259480479847
+        },
+        "postprocess": {
+          "n": 3000,
+          "mean_ms": 0.014907379833554538,
+          "p50_ms": 0.014223500329535455,
+          "p95_ms": 0.019486993551254272,
+          "p99_ms": 0.022655323700746514,
+          "max_ms": 0.05302099452819675,
+          "fps": 67080.86941939539
+        }
+      },
+      "power": {
+        "n": 180,
+        "rails_mw": {
+          "VDD_CPU_CV": 4750.227777777778,
+          "VDD_GPU_SOC": 8724.205555555556,
+          "VIN_SYS_5V0": 5660.25
+        },
+        "total_mw": 19134.683333333334,
+        "gpu_util_mean": 61.1,
+        "temp_max_c": 54.906,
+        "decisions_per_s": 3755.6,
+        "total_w": 19.134683333333335,
+        "above_idle_w": 1.676448039215689,
+        "mj_per_decision_total": 5.094973728121562,
+        "mj_per_decision_above_idle": 0.44638620705498167
+      }
+    },
+    "trt_fp32": {
+      "agreement": {
+        "n": 2218,
+        "max_abs": 5.364418029785156e-07,
+        "p99_abs": 2.980232238769531e-07,
+        "mean_abs": 3.7826740850732676e-08,
+        "tolerance": 0.001,
+        "pass": true
+      },
+      "latency": {
+        "total": {
+          "n": 3000,
+          "mean_ms": 1.1761721338989446,
+          "p50_ms": 0.4270505014574155,
+          "p95_ms": 5.696669944154563,
+          "p99_ms": 5.922468909702729,
+          "max_ms": 6.303294998360798,
+          "fps": 850.2156879750722
+        },
+        "preprocess": {
+          "n": 3000,
+          "mean_ms": 0.004270052808957796,
+          "p50_ms": 0.003998997271992266,
+          "p95_ms": 0.005727997631765902,
+          "p99_ms": 0.0076163165795151075,
+          "max_ms": 0.037086007068865,
+          "fps": 234189.1411511777
+        },
+        "inference": {
+          "n": 3000,
+          "mean_ms": 1.1484335451192844,
+          "p50_ms": 0.40193150198319927,
+          "p95_ms": 5.6563295918749645,
+          "p99_ms": 5.874375237181084,
+          "max_ms": 6.235970999114215,
+          "fps": 870.7512979308985
+        },
+        "postprocess": {
+          "n": 3000,
+          "mean_ms": 0.023468535970702458,
+          "p50_ms": 0.021119005396030843,
+          "p95_ms": 0.03728439114638601,
+          "p99_ms": 0.054239590244833345,
+          "max_ms": 0.07842799823265523,
+          "fps": 42610.24212368319
+        }
+      },
+      "power": {
+        "n": 180,
+        "rails_mw": {
+          "VDD_CPU_CV": 4190.983333333334,
+          "VDD_GPU_SOC": 9515.0,
+          "VIN_SYS_5V0": 5774.155555555555
+        },
+        "total_mw": 19480.13888888889,
+        "gpu_util_mean": 78.02222222222223,
+        "temp_max_c": 54.218,
+        "decisions_per_s": 814.6,
+        "total_w": 19.48013888888889,
+        "above_idle_w": 2.0219035947712456,
+        "mj_per_decision_total": 23.913747715306766,
+        "mj_per_decision_above_idle": 2.4820815059799233
+      }
+    },
+    "trt_fp16": {
+      "agreement": {
+        "n": 2218,
+        "max_abs": 0.0055580660700798035,
+        "p99_abs": 0.002483012154698372,
+        "mean_abs": 0.0003751494805328548,
+        "tolerance": 0.02,
+        "pass": true
+      },
+      "latency": {
+        "total": {
+          "n": 3000,
+          "mean_ms": 1.2478230959095526,
+          "p50_ms": 0.44160999823361635,
+          "p95_ms": 6.141200602723984,
+          "p99_ms": 6.327820400620112,
+          "max_ms": 6.633847006014548,
+          "fps": 801.3956491734018
+        },
+        "preprocess": {
+          "n": 3000,
+          "mean_ms": 0.004221729502508727,
+          "p50_ms": 0.0040000013541430235,
+          "p95_ms": 0.005472000339068472,
+          "p99_ms": 0.006784641009289757,
+          "max_ms": 0.02969399793073535,
+          "fps": 236869.7471985731
+        },
+        "inference": {
+          "n": 3000,
+          "mean_ms": 1.2207571154043155,
+          "p50_ms": 0.4165229984209873,
+          "p95_ms": 6.107922599039739,
+          "p99_ms": 6.29422715617693,
+          "max_ms": 6.600376989808865,
+          "fps": 819.1637692554423
+        },
+        "postprocess": {
+          "n": 3000,
+          "mean_ms": 0.022844251002728317,
+          "p50_ms": 0.02095900708809495,
+          "p95_ms": 0.03427965712035069,
+          "p99_ms": 0.04764724770211609,
+          "max_ms": 0.07465200906153768,
+          "fps": 43774.689740564
+        }
+      },
+      "power": {
+        "n": 180,
+        "rails_mw": {
+          "VDD_CPU_CV": 3714.55,
+          "VDD_GPU_SOC": 9433.577777777778,
+          "VIN_SYS_5V0": 5730.95
+        },
+        "total_mw": 18879.07777777778,
+        "gpu_util_mean": 76.33888888888889,
+        "temp_max_c": 54.187,
+        "decisions_per_s": 774.9,
+        "total_w": 18.87907777777778,
+        "above_idle_w": 1.4208424836601345,
+        "mj_per_decision_total": 24.363244002810404,
+        "mj_per_decision_above_idle": 1.8335817313977734
+      }
+    },
+    "trt_int8": {
+      "agreement": {
+        "n": 2218,
+        "max_abs": 1.4332983493804932,
+        "p99_abs": 0.9315474033355713,
+        "mean_abs": 0.15447629988193512,
+        "tolerance": 0.1,
+        "pass": false
+      },
+      "latency": {
+        "total": {
+          "n": 3000,
+          "mean_ms": 1.2267737681104336,
+          "p50_ms": 0.47892049769870937,
+          "p95_ms": 6.1427445558365426,
+          "p99_ms": 6.411029515584232,
+          "max_ms": 6.716794989188202,
+          "fps": 815.1462201056621
+        },
+        "preprocess": {
+          "n": 3000,
+          "mean_ms": 0.004373960900314462,
+          "p50_ms": 0.00409600033890456,
+          "p95_ms": 0.005983995652059093,
+          "p99_ms": 0.007519333739764981,
+          "max_ms": 0.04547000571619719,
+          "fps": 228625.72912531198
+        },
+        "inference": {
+          "n": 3000,
+          "mean_ms": 1.1982223673452002,
+          "p50_ms": 0.4520424990914762,
+          "p95_ms": 6.099609003285877,
+          "p99_ms": 6.369683350349077,
+          "max_ms": 6.64377398788929,
+          "fps": 834.5696318585801
+        },
+        "postprocess": {
+          "n": 3000,
+          "mean_ms": 0.0241774398649189,
+          "p50_ms": 0.02201449387939647,
+          "p95_ms": 0.03852605586871505,
+          "p99_ms": 0.057597324339440086,
+          "max_ms": 0.13416999718174338,
+          "fps": 41360.87218444435
+        }
+      },
+      "power": {
+        "n": 181,
+        "rails_mw": {
+          "VDD_CPU_CV": 3560.1215469613257,
+          "VDD_GPU_SOC": 9136.502762430939,
+          "VIN_SYS_5V0": 5693.03314917127
+        },
+        "total_mw": 18389.657458563535,
+        "gpu_util_mean": 69.46408839779005,
+        "temp_max_c": 54.156,
+        "decisions_per_s": 1003.1,
+        "total_w": 18.389657458563537,
+        "above_idle_w": 0.9314221644458911,
+        "mj_per_decision_total": 18.332825698896954,
+        "mj_per_decision_above_idle": 0.9285436790408644
+      }
+    }
+  },
+  "idle": {
+    "n": 85,
+    "rails_mw": {
+      "VDD_CPU_CV": 2776.0,
+      "VDD_GPU_SOC": 9119.0,
+      "VIN_SYS_5V0": 5563.235294117647
+    },
+    "total_mw": 17458.235294117647,
+    "gpu_util_mean": 65.50588235294117,
+    "temp_max_c": 53.625
+  },
+  "temps_end_c": {
+    "cpu": 53.093,
+    "soc2": 49.406,
+    "soc0": 50.156,
+    "gpu": 49.031,
+    "tj": 53.312,
+    "soc1": 50.343
+  },
+  "task": {
+    "n": 500,
+    "results": {
+      "trt_fp32": {
+        "success_rate": 0.946,
+        "collision_rate": 0.05,
+        "out_of_bounds_rate": 0.002,
+        "timeout_rate": 0.002,
+        "n_episodes": 500,
+        "mean_return": 14.249507223506637,
+        "mean_steps": 137.286,
+        "mean_path_length": 7.712045300061292,
+        "mean_path_length_success": 7.802871085813197,
+        "path_efficiency_success": 0.8974711193044245,
+        "success_ci95": [
+          0.9225729387555679,
+          0.9626259015148662
+        ],
+        "collision_ci95": [
+          0.03409350665098192,
+          0.07276865002683111
+        ],
+        "eval_s": 166.90603256999748
+      },
+      "trt_fp16": {
+        "success_rate": 0.948,
+        "collision_rate": 0.052,
+        "out_of_bounds_rate": 0.0,
+        "timeout_rate": 0.0,
+        "n_episodes": 500,
+        "mean_return": 14.274725195468026,
+        "mean_steps": 137.882,
+        "mean_path_length": 7.7494129867087596,
+        "mean_path_length_success": 7.804705364537517,
+        "path_efficiency_success": 0.8968103913248371,
+        "success_ci95": [
+          0.9248983617059371,
+          0.9642699800903735
+        ],
+        "collision_ci95": [
+          0.03573001990962654,
+          0.07510163829406287
+        ],
+        "eval_s": 169.34239266799705
+      },
+      "trt_int8": {
+        "success_rate": 0.75,
+        "collision_rate": 0.106,
+        "out_of_bounds_rate": 0.086,
+        "timeout_rate": 0.058,
+        "n_episodes": 500,
+        "mean_return": 9.532527159478377,
+        "mean_steps": 234.148,
+        "mean_path_length": 12.61823405763237,
+        "mean_path_length_success": 11.572110685286766,
+        "path_efficiency_success": 0.6660491877363085,
+        "success_ci95": [
+          0.7102355648988187,
+          0.7859521258357297
+        ],
+        "collision_ci95": [
+          0.08195666053446124,
+          0.1360515388678906
+        ],
+        "eval_s": 280.39212681101344
+      }
+    },
+    "verdicts": {
+      "trt_fp16": {
+        "success_drop_pp": -0.20000000000000018,
+        "collision_rise_pp": 0.19999999999999948,
+        "pass": true
+      },
+      "trt_int8": {
+        "success_drop_pp": 19.599999999999994,
+        "collision_rise_pp": 5.6,
+        "pass": false
+      }
+    },
+    "vs_trt_fp32": {
+      "trt_fp16": {
+        "n": 500,
+        "same_reason": 484,
+        "same_reason_and_steps": 392,
+        "changed": [
+          {
+            "seed": 1000001041,
+            "a": [
+              "success",
+              134
+            ],
+            "b": [
+              "collision",
+              115
+            ]
+          },
+          {
+            "seed": 1000001112,
+            "a": [
+              "collision",
+              83
+            ],
+            "b": [
+              "success",
+              161
+            ]
+          },
+          {
+            "seed": 1000001127,
+            "a": [
+              "success",
+              146
+            ],
+            "b": [
+              "collision",
+              119
+            ]
+          },
+          {
+            "seed": 1000001157,
+            "a": [
+              "out_of_bounds",
+              191
+            ],
+            "b": [
+              "success",
+              135
+            ]
+          },
+          {
+            "seed": 1000001161,
+            "a": [
+              "collision",
+              114
+            ],
+            "b": [
+              "success",
+              156
+            ]
+          },
+          {
+            "seed": 1000001163,
+            "a": [
+              "collision",
+              147
+            ],
+            "b": [
+              "success",
+              180
+            ]
+          },
+          {
+            "seed": 1000001177,
+            "a": [
+              "success",
+              349
+            ],
+            "b": [
+              "collision",
+              299
+            ]
+          },
+          {
+            "seed": 1000001185,
+            "a": [
+              "success",
+              171
+            ],
+            "b": [
+              "collision",
+              51
+            ]
+          },
+          {
+            "seed": 1000001193,
+            "a": [
+              "collision",
+              106
+            ],
+            "b": [
+              "success",
+              228
+            ]
+          },
+          {
+            "seed": 1000001196,
+            "a": [
+              "success",
+              198
+            ],
+            "b": [
+              "collision",
+              22
+            ]
+          },
+          {
+            "seed": 1000001238,
+            "a": [
+              "success",
+              140
+            ],
+            "b": [
+              "collision",
+              112
+            ]
+          },
+          {
+            "seed": 1000001239,
+            "a": [
+              "collision",
+              92
+            ],
+            "b": [
+              "success",
+              138
+            ]
+          },
+          {
+            "seed": 1000001267,
+            "a": [
+              "collision",
+              75
+            ],
+            "b": [
+              "success",
+              172
+            ]
+          },
+          {
+            "seed": 1000001302,
+            "a": [
+              "success",
+              150
+            ],
+            "b": [
+              "collision",
+              131
+            ]
+          },
+          {
+            "seed": 1000001369,
+            "a": [
+              "collision",
+              75
+            ],
+            "b": [
+              "success",
+              110
+            ]
+          },
+          {
+            "seed": 1000001421,
+            "a": [
+              "timeout",
+              600
+            ],
+            "b": [
+              "collision",
+              489
+            ]
+          }
+        ]
+      },
+      "trt_int8": {
+        "n": 500,
+        "same_reason": 366,
+        "same_reason_and_steps": 0,
+        "changed": [
+          {
+            "seed": 1000001005,
+            "a": [
+              "success",
+              136
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001012,
+            "a": [
+              "success",
+              155
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001014,
+            "a": [
+              "success",
+              144
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001019,
+            "a": [
+              "success",
+              116
+            ],
+            "b": [
+              "collision",
+              318
+            ]
+          },
+          {
+            "seed": 1000001021,
+            "a": [
+              "success",
+              148
+            ],
+            "b": [
+              "out_of_bounds",
+              336
+            ]
+          },
+          {
+            "seed": 1000001024,
+            "a": [
+              "success",
+              114
+            ],
+            "b": [
+              "out_of_bounds",
+              248
+            ]
+          },
+          {
+            "seed": 1000001025,
+            "a": [
+              "success",
+              171
+            ],
+            "b": [
+              "out_of_bounds",
+              373
+            ]
+          },
+          {
+            "seed": 1000001028,
+            "a": [
+              "success",
+              122
+            ],
+            "b": [
+              "collision",
+              46
+            ]
+          },
+          {
+            "seed": 1000001030,
+            "a": [
+              "success",
+              144
+            ],
+            "b": [
+              "collision",
+              345
+            ]
+          },
+          {
+            "seed": 1000001033,
+            "a": [
+              "success",
+              145
+            ],
+            "b": [
+              "collision",
+              383
+            ]
+          },
+          {
+            "seed": 1000001034,
+            "a": [
+              "collision",
+              148
+            ],
+            "b": [
+              "success",
+              264
+            ]
+          },
+          {
+            "seed": 1000001036,
+            "a": [
+              "success",
+              127
+            ],
+            "b": [
+              "collision",
+              33
+            ]
+          },
+          {
+            "seed": 1000001037,
+            "a": [
+              "success",
+              185
+            ],
+            "b": [
+              "collision",
+              110
+            ]
+          },
+          {
+            "seed": 1000001042,
+            "a": [
+              "collision",
+              253
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001047,
+            "a": [
+              "success",
+              149
+            ],
+            "b": [
+              "out_of_bounds",
+              301
+            ]
+          },
+          {
+            "seed": 1000001048,
+            "a": [
+              "success",
+              133
+            ],
+            "b": [
+              "out_of_bounds",
+              276
+            ]
+          },
+          {
+            "seed": 1000001056,
+            "a": [
+              "success",
+              120
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001058,
+            "a": [
+              "collision",
+              108
+            ],
+            "b": [
+              "success",
+              176
+            ]
+          },
+          {
+            "seed": 1000001060,
+            "a": [
+              "success",
+              163
+            ],
+            "b": [
+              "out_of_bounds",
+              169
+            ]
+          },
+          {
+            "seed": 1000001062,
+            "a": [
+              "success",
+              138
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001063,
+            "a": [
+              "success",
+              116
+            ],
+            "b": [
+              "collision",
+              462
+            ]
+          },
+          {
+            "seed": 1000001067,
+            "a": [
+              "collision",
+              89
+            ],
+            "b": [
+              "success",
+              405
+            ]
+          },
+          {
+            "seed": 1000001072,
+            "a": [
+              "success",
+              170
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001074,
+            "a": [
+              "collision",
+              107
+            ],
+            "b": [
+              "success",
+              150
+            ]
+          },
+          {
+            "seed": 1000001075,
+            "a": [
+              "success",
+              113
+            ],
+            "b": [
+              "collision",
+              104
+            ]
+          },
+          {
+            "seed": 1000001077,
+            "a": [
+              "success",
+              170
+            ],
+            "b": [
+              "collision",
+              56
+            ]
+          },
+          {
+            "seed": 1000001078,
+            "a": [
+              "success",
+              125
+            ],
+            "b": [
+              "collision",
+              66
+            ]
+          },
+          {
+            "seed": 1000001081,
+            "a": [
+              "success",
+              109
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001082,
+            "a": [
+              "success",
+              148
+            ],
+            "b": [
+              "out_of_bounds",
+              236
+            ]
+          },
+          {
+            "seed": 1000001084,
+            "a": [
+              "collision",
+              63
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001089,
+            "a": [
+              "success",
+              164
+            ],
+            "b": [
+              "out_of_bounds",
+              182
+            ]
+          },
+          {
+            "seed": 1000001090,
+            "a": [
+              "success",
+              174
+            ],
+            "b": [
+              "out_of_bounds",
+              196
+            ]
+          },
+          {
+            "seed": 1000001094,
+            "a": [
+              "success",
+              130
+            ],
+            "b": [
+              "collision",
+              82
+            ]
+          },
+          {
+            "seed": 1000001096,
+            "a": [
+              "success",
+              119
+            ],
+            "b": [
+              "out_of_bounds",
+              280
+            ]
+          },
+          {
+            "seed": 1000001098,
+            "a": [
+              "success",
+              149
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001101,
+            "a": [
+              "success",
+              119
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001107,
+            "a": [
+              "success",
+              124
+            ],
+            "b": [
+              "out_of_bounds",
+              91
+            ]
+          },
+          {
+            "seed": 1000001128,
+            "a": [
+              "success",
+              134
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001131,
+            "a": [
+              "success",
+              154
+            ],
+            "b": [
+              "collision",
+              46
+            ]
+          },
+          {
+            "seed": 1000001132,
+            "a": [
+              "success",
+              136
+            ],
+            "b": [
+              "out_of_bounds",
+              228
+            ]
+          },
+          {
+            "seed": 1000001134,
+            "a": [
+              "success",
+              199
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001135,
+            "a": [
+              "success",
+              108
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001138,
+            "a": [
+              "collision",
+              95
+            ],
+            "b": [
+              "success",
+              123
+            ]
+          },
+          {
+            "seed": 1000001151,
+            "a": [
+              "success",
+              114
+            ],
+            "b": [
+              "out_of_bounds",
+              212
+            ]
+          },
+          {
+            "seed": 1000001156,
+            "a": [
+              "success",
+              152
+            ],
+            "b": [
+              "collision",
+              76
+            ]
+          },
+          {
+            "seed": 1000001157,
+            "a": [
+              "out_of_bounds",
+              191
+            ],
+            "b": [
+              "success",
+              137
+            ]
+          },
+          {
+            "seed": 1000001160,
+            "a": [
+              "success",
+              140
+            ],
+            "b": [
+              "collision",
+              34
+            ]
+          },
+          {
+            "seed": 1000001161,
+            "a": [
+              "collision",
+              114
+            ],
+            "b": [
+              "success",
+              196
+            ]
+          },
+          {
+            "seed": 1000001163,
+            "a": [
+              "collision",
+              147
+            ],
+            "b": [
+              "success",
+              163
+            ]
+          },
+          {
+            "seed": 1000001167,
+            "a": [
+              "success",
+              123
+            ],
+            "b": [
+              "collision",
+              279
+            ]
+          },
+          {
+            "seed": 1000001168,
+            "a": [
+              "success",
+              117
+            ],
+            "b": [
+              "collision",
+              70
+            ]
+          },
+          {
+            "seed": 1000001172,
+            "a": [
+              "success",
+              141
+            ],
+            "b": [
+              "out_of_bounds",
+              276
+            ]
+          },
+          {
+            "seed": 1000001180,
+            "a": [
+              "success",
+              123
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001184,
+            "a": [
+              "success",
+              149
+            ],
+            "b": [
+              "collision",
+              117
+            ]
+          },
+          {
+            "seed": 1000001185,
+            "a": [
+              "success",
+              171
+            ],
+            "b": [
+              "out_of_bounds",
+              262
+            ]
+          },
+          {
+            "seed": 1000001187,
+            "a": [
+              "collision",
+              72
+            ],
+            "b": [
+              "success",
+              166
+            ]
+          },
+          {
+            "seed": 1000001193,
+            "a": [
+              "collision",
+              106
+            ],
+            "b": [
+              "success",
+              159
+            ]
+          },
+          {
+            "seed": 1000001194,
+            "a": [
+              "success",
+              131
+            ],
+            "b": [
+              "out_of_bounds",
+              383
+            ]
+          },
+          {
+            "seed": 1000001196,
+            "a": [
+              "success",
+              198
+            ],
+            "b": [
+              "collision",
+              98
+            ]
+          },
+          {
+            "seed": 1000001198,
+            "a": [
+              "success",
+              130
+            ],
+            "b": [
+              "out_of_bounds",
+              264
+            ]
+          },
+          {
+            "seed": 1000001199,
+            "a": [
+              "success",
+              115
+            ],
+            "b": [
+              "out_of_bounds",
+              64
+            ]
+          },
+          {
+            "seed": 1000001207,
+            "a": [
+              "success",
+              131
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001212,
+            "a": [
+              "success",
+              108
+            ],
+            "b": [
+              "out_of_bounds",
+              551
+            ]
+          },
+          {
+            "seed": 1000001218,
+            "a": [
+              "success",
+              157
+            ],
+            "b": [
+              "collision",
+              120
+            ]
+          },
+          {
+            "seed": 1000001219,
+            "a": [
+              "success",
+              123
+            ],
+            "b": [
+              "out_of_bounds",
+              209
+            ]
+          },
+          {
+            "seed": 1000001226,
+            "a": [
+              "success",
+              141
+            ],
+            "b": [
+              "out_of_bounds",
+              195
+            ]
+          },
+          {
+            "seed": 1000001229,
+            "a": [
+              "success",
+              161
+            ],
+            "b": [
+              "out_of_bounds",
+              128
+            ]
+          },
+          {
+            "seed": 1000001236,
+            "a": [
+              "success",
+              144
+            ],
+            "b": [
+              "out_of_bounds",
+              249
+            ]
+          },
+          {
+            "seed": 1000001238,
+            "a": [
+              "success",
+              140
+            ],
+            "b": [
+              "collision",
+              95
+            ]
+          },
+          {
+            "seed": 1000001239,
+            "a": [
+              "collision",
+              92
+            ],
+            "b": [
+              "success",
+              251
+            ]
+          },
+          {
+            "seed": 1000001245,
+            "a": [
+              "success",
+              139
+            ],
+            "b": [
+              "out_of_bounds",
+              289
+            ]
+          },
+          {
+            "seed": 1000001246,
+            "a": [
+              "success",
+              126
+            ],
+            "b": [
+              "out_of_bounds",
+              133
+            ]
+          },
+          {
+            "seed": 1000001247,
+            "a": [
+              "success",
+              123
+            ],
+            "b": [
+              "collision",
+              226
+            ]
+          },
+          {
+            "seed": 1000001252,
+            "a": [
+              "success",
+              164
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001259,
+            "a": [
+              "success",
+              181
+            ],
+            "b": [
+              "collision",
+              120
+            ]
+          },
+          {
+            "seed": 1000001262,
+            "a": [
+              "success",
+              131
+            ],
+            "b": [
+              "out_of_bounds",
+              271
+            ]
+          },
+          {
+            "seed": 1000001264,
+            "a": [
+              "success",
+              192
+            ],
+            "b": [
+              "out_of_bounds",
+              292
+            ]
+          },
+          {
+            "seed": 1000001266,
+            "a": [
+              "success",
+              195
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001279,
+            "a": [
+              "success",
+              194
+            ],
+            "b": [
+              "collision",
+              434
+            ]
+          },
+          {
+            "seed": 1000001283,
+            "a": [
+              "success",
+              138
+            ],
+            "b": [
+              "out_of_bounds",
+              31
+            ]
+          },
+          {
+            "seed": 1000001288,
+            "a": [
+              "success",
+              148
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001289,
+            "a": [
+              "success",
+              150
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001295,
+            "a": [
+              "success",
+              121
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001296,
+            "a": [
+              "success",
+              158
+            ],
+            "b": [
+              "collision",
+              102
+            ]
+          },
+          {
+            "seed": 1000001300,
+            "a": [
+              "success",
+              120
+            ],
+            "b": [
+              "collision",
+              83
+            ]
+          },
+          {
+            "seed": 1000001304,
+            "a": [
+              "success",
+              133
+            ],
+            "b": [
+              "collision",
+              387
+            ]
+          },
+          {
+            "seed": 1000001308,
+            "a": [
+              "success",
+              159
+            ],
+            "b": [
+              "out_of_bounds",
+              258
+            ]
+          },
+          {
+            "seed": 1000001310,
+            "a": [
+              "success",
+              110
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001313,
+            "a": [
+              "success",
+              159
+            ],
+            "b": [
+              "collision",
+              154
+            ]
+          },
+          {
+            "seed": 1000001318,
+            "a": [
+              "success",
+              150
+            ],
+            "b": [
+              "collision",
+              514
+            ]
+          },
+          {
+            "seed": 1000001319,
+            "a": [
+              "collision",
+              31
+            ],
+            "b": [
+              "success",
+              158
+            ]
+          },
+          {
+            "seed": 1000001320,
+            "a": [
+              "success",
+              150
+            ],
+            "b": [
+              "out_of_bounds",
+              285
+            ]
+          },
+          {
+            "seed": 1000001322,
+            "a": [
+              "success",
+              170
+            ],
+            "b": [
+              "collision",
+              411
+            ]
+          },
+          {
+            "seed": 1000001323,
+            "a": [
+              "success",
+              166
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001327,
+            "a": [
+              "success",
+              152
+            ],
+            "b": [
+              "collision",
+              104
+            ]
+          },
+          {
+            "seed": 1000001328,
+            "a": [
+              "success",
+              137
+            ],
+            "b": [
+              "out_of_bounds",
+              275
+            ]
+          },
+          {
+            "seed": 1000001331,
+            "a": [
+              "success",
+              111
+            ],
+            "b": [
+              "collision",
+              395
+            ]
+          },
+          {
+            "seed": 1000001333,
+            "a": [
+              "collision",
+              37
+            ],
+            "b": [
+              "success",
+              150
+            ]
+          },
+          {
+            "seed": 1000001336,
+            "a": [
+              "success",
+              128
+            ],
+            "b": [
+              "collision",
+              119
+            ]
+          },
+          {
+            "seed": 1000001337,
+            "a": [
+              "success",
+              124
+            ],
+            "b": [
+              "collision",
+              338
+            ]
+          },
+          {
+            "seed": 1000001339,
+            "a": [
+              "success",
+              143
+            ],
+            "b": [
+              "out_of_bounds",
+              128
+            ]
+          },
+          {
+            "seed": 1000001348,
+            "a": [
+              "success",
+              140
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001349,
+            "a": [
+              "success",
+              118
+            ],
+            "b": [
+              "out_of_bounds",
+              233
+            ]
+          },
+          {
+            "seed": 1000001351,
+            "a": [
+              "success",
+              154
+            ],
+            "b": [
+              "out_of_bounds",
+              250
+            ]
+          },
+          {
+            "seed": 1000001354,
+            "a": [
+              "success",
+              120
+            ],
+            "b": [
+              "out_of_bounds",
+              219
+            ]
+          },
+          {
+            "seed": 1000001358,
+            "a": [
+              "success",
+              138
+            ],
+            "b": [
+              "out_of_bounds",
+              237
+            ]
+          },
+          {
+            "seed": 1000001367,
+            "a": [
+              "success",
+              123
+            ],
+            "b": [
+              "collision",
+              68
+            ]
+          },
+          {
+            "seed": 1000001369,
+            "a": [
+              "collision",
+              75
+            ],
+            "b": [
+              "success",
+              148
+            ]
+          },
+          {
+            "seed": 1000001371,
+            "a": [
+              "success",
+              130
+            ],
+            "b": [
+              "collision",
+              55
+            ]
+          },
+          {
+            "seed": 1000001372,
+            "a": [
+              "success",
+              162
+            ],
+            "b": [
+              "collision",
+              382
+            ]
+          },
+          {
+            "seed": 1000001373,
+            "a": [
+              "success",
+              184
+            ],
+            "b": [
+              "out_of_bounds",
+              321
+            ]
+          },
+          {
+            "seed": 1000001380,
+            "a": [
+              "collision",
+              65
+            ],
+            "b": [
+              "success",
+              196
+            ]
+          },
+          {
+            "seed": 1000001384,
+            "a": [
+              "success",
+              124
+            ],
+            "b": [
+              "out_of_bounds",
+              118
+            ]
+          },
+          {
+            "seed": 1000001385,
+            "a": [
+              "success",
+              126
+            ],
+            "b": [
+              "out_of_bounds",
+              529
+            ]
+          },
+          {
+            "seed": 1000001387,
+            "a": [
+              "success",
+              125
+            ],
+            "b": [
+              "collision",
+              104
+            ]
+          },
+          {
+            "seed": 1000001391,
+            "a": [
+              "success",
+              118
+            ],
+            "b": [
+              "collision",
+              26
+            ]
+          },
+          {
+            "seed": 1000001397,
+            "a": [
+              "success",
+              168
+            ],
+            "b": [
+              "collision",
+              44
+            ]
+          },
+          {
+            "seed": 1000001404,
+            "a": [
+              "success",
+              117
+            ],
+            "b": [
+              "collision",
+              299
+            ]
+          },
+          {
+            "seed": 1000001413,
+            "a": [
+              "success",
+              129
+            ],
+            "b": [
+              "out_of_bounds",
+              266
+            ]
+          },
+          {
+            "seed": 1000001419,
+            "a": [
+              "success",
+              135
+            ],
+            "b": [
+              "collision",
+              74
+            ]
+          },
+          {
+            "seed": 1000001421,
+            "a": [
+              "timeout",
+              600
+            ],
+            "b": [
+              "success",
+              257
+            ]
+          },
+          {
+            "seed": 1000001426,
+            "a": [
+              "success",
+              131
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001427,
+            "a": [
+              "success",
+              135
+            ],
+            "b": [
+              "collision",
+              388
+            ]
+          },
+          {
+            "seed": 1000001439,
+            "a": [
+              "success",
+              121
+            ],
+            "b": [
+              "out_of_bounds",
+              144
+            ]
+          },
+          {
+            "seed": 1000001441,
+            "a": [
+              "success",
+              127
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001450,
+            "a": [
+              "success",
+              161
+            ],
+            "b": [
+              "collision",
+              379
+            ]
+          },
+          {
+            "seed": 1000001456,
+            "a": [
+              "collision",
+              66
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001458,
+            "a": [
+              "collision",
+              200
+            ],
+            "b": [
+              "out_of_bounds",
+              356
+            ]
+          },
+          {
+            "seed": 1000001466,
+            "a": [
+              "success",
+              119
+            ],
+            "b": [
+              "collision",
+              372
+            ]
+          },
+          {
+            "seed": 1000001477,
+            "a": [
+              "success",
+              159
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001480,
+            "a": [
+              "success",
+              131
+            ],
+            "b": [
+              "out_of_bounds",
+              221
+            ]
+          },
+          {
+            "seed": 1000001485,
+            "a": [
+              "success",
+              130
+            ],
+            "b": [
+              "collision",
+              128
+            ]
+          },
+          {
+            "seed": 1000001488,
+            "a": [
+              "success",
+              168
+            ],
+            "b": [
+              "timeout",
+              600
+            ]
+          },
+          {
+            "seed": 1000001496,
+            "a": [
+              "success",
+              153
+            ],
+            "b": [
+              "collision",
+              35
+            ]
+          }
+        ]
+      }
+    },
+    "reference_episodes": {
+      "path": "results/final_eval/curriculum_s1/env_default/episodes.csv",
+      "policy": "ppo_curriculum_s1_final"
+    },
+    "trt_fp32_vs_reference": {
+      "n": 500,
+      "same_reason": 497,
+      "same_reason_and_steps": 485,
+      "changed": [
+        {
+          "seed": 1000001034,
+          "a": [
+            "success",
+            168
+          ],
+          "b": [
+            "collision",
+            148
+          ]
+        },
+        {
+          "seed": 1000001177,
+          "a": [
+            "collision",
+            296
+          ],
+          "b": [
+            "success",
+            349
+          ]
+        },
+        {
+          "seed": 1000001458,
+          "a": [
+            "success",
+            214
+          ],
+          "b": [
+            "collision",
+            200
+          ]
+        }
+      ]
+    }
+  }
+}
