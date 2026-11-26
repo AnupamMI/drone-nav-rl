@@ -167,6 +167,7 @@ def test_outcome_diff_and_clock_info():
     ("sm80_xmma_fprop_implicit_gemm_indexed_wo_smem_i8i8_i8i32_f32_nhwckrsc_nhwc_tilesize128x16x64", "int8"),
     ("sm80_xmma_fprop_implicit_gemm_interleaved_i8f16_i8i32_f32_nchw_vect_c_32kcrs", "int8"),
     ("sm70_xmma_fprop_conv1x1_i8f32_f32_f32_nchw_vect_c_4kcrs_vect_c_4_nchw_simt_small_batch", "int8"),
+    ("ampere_int8x4_icudnn_int8x4_128x64_relu_interior_c32_nn_v1", "int8"),
     ("sm80_xmma_fprop_implicit_gemm_indexed_wo_smem_f16f16_f16f16_f16_nhwckrsc_nhwc", "fp16"),
     ("sm80_xmma_gemm_f16f16_f16f32_f32_nn_n_tilesize32x32x64_stage6", "fp16"),
     ("sm80_xmma_fprop_implicit_gemm_indexed_wo_smem_f32f32_tf32f32_f32_nhwckrsc_nhwc", "tf32"),
@@ -179,4 +180,5 @@ def test_kernel_precision_from_tactic_name(tactic, prec):
     assert kernel_precision(tactic) == prec
     layers = [{"LayerType": "CaskConvolution", "TacticName": tactic}, {"LayerType": "kgen", "TacticName": "__myl_Tan"},
               {"LayerType": "gemm", "TacticName": tactic}, {"LayerType": "Reformat", "TacticName": ""}]
-    assert precision_counts(layers) == {prec: 2}
+    n_gemm_like = 1 + ("gemm" in tactic or "conv" in tactic)  # Myelin 'gemm' rows count only for gemm/conv kernels
+    assert precision_counts(layers) == {prec: n_gemm_like}

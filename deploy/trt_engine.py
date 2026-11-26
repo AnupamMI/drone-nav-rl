@@ -173,11 +173,11 @@ def kernel_precision(tactic: str) -> str | None:
     inspector reports tensor formats as 'N/A' for dynamic-shape engines). Kernel names
     spell the operand types, e.g. ``..._i8i8_i8i32_f32_...`` (INT8 weights and
     activations), ``..._i8f16_i8i32_...`` / ``..._i8f32_...`` (INT8 weights, INT32
-    accumulate), ``..._f16f16_...``, ``..._tf32f32_...``, ``..._f32f32_...``."""
+    accumulate), cuDNN ``ampere_int8x4_...``, ``..._f16f16_...``, ``..._tf32f32_...``, ``..._f32f32_...``."""
     import re
 
     t = tactic.lower()
-    if re.search(r"_i8(i8|f16|f32)", t):
+    if re.search(r"_i8(i8|f16|f32)", t) or "int8" in t:  # xmma i8 kernels; cuDNN ``int8x4``
         return "int8"
     if "tf32" in t:
         return "tf32"

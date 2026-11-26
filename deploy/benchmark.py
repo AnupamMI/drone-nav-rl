@@ -208,6 +208,17 @@ def to_markdown(r: dict) -> str:
          f"**{clk['clocks_locked']}** (CPU {clk['cpu_locked']}, GPU {clk['gpu_locked']} at "
          f"{int(clk['gpu']['cur_freq']) / 1e6:.1f} MHz; EMC not checked). TensorRT {sysi['tensorrt']}, "
          f"torch {sysi['torch']}, onnxruntime {sysi['onnxruntime']}.", ""]
+    if r.get("engines"):
+        L += ["## Engines", "", "Compute layers (convolutions, GEMMs) by kernel precision, read from the "
+              "TensorRT kernel names.", "",
+              "| Engine | Size KiB | Build s | Compute layers by precision | INT8 calibration |", "|---|---|---|---|---|"]
+        for p, e in r["engines"].items():
+            cal = (f"{e['calibration_samples']} observations, seeds {e['calibration_seeds']['start']}.."
+                   f"{e['calibration_seeds']['start'] + e['calibration_seeds']['count'] - 1}"
+                   if e.get("calibration_samples") else "–")
+            L.append(f"| {p} | {e['engine_bytes'] / 1024:.0f} | {e.get('build_s')} | {e.get('layer_precision_counts')} "
+                     f"| {cal} |")
+        L.append("")
     if r["backends"] and "latency" in next(iter(r["backends"].values())):
         L += ["## Latency (batch 1, one control-loop decision)", "",
               "Inference = host->device copy + network + device->host copy. Loop = preprocess + inference + "
