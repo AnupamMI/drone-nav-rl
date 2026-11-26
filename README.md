@@ -4,12 +4,13 @@ Depth-based obstacle-avoidance navigation for a quadrotor with deep reinforcemen
 learning. A PPO policy is trained in simulation and compared against a classical
 planner. The policy is exported to ONNX / TensorRT and benchmarked on an NVIDIA Jetson
 AGX Orin. A policy server and a simulator client close the loop over TCP: observations
-go in and actions come out. So far both run on a single machine. Planned next: the
-client on a separate machine (hardware-in-the-loop).
+go in and actions come out. So far both run on a single machine. Next: the simulator
+client on a Windows laptop and the policy server on the Orin, over the LAN
+(hardware-in-the-loop). This is set up, but its results are not measured yet.
 
 > **Status: Work in progress: training, evaluation, the TensorRT benchmark and the
-> single-machine client/server demo are final; hardware-in-the-loop (client on another
-> machine) is pending.** Every number in this README
+> single-machine client/server demo are final; hardware-in-the-loop (laptop client +
+> Orin server) is set up but not yet run.** Every number in this README
 > comes from a real run. Cells marked *TBD* have not been measured yet, and nothing
 > unmeasured is claimed.
 
@@ -527,6 +528,7 @@ eval/        success / collision rate, path length, plots
 deploy/      ONNX export, TensorRT engine build, Jetson inference
 hil/         policy server + simulator client over TCP (protocol, server, client); spec in hil/SPEC.md
 configs/     YAML configs for env, training and evaluation
+docs/        laptop_setup.md: Windows simulator client for hardware-in-the-loop
 results/     tables, curves and benchmark numbers (committed; videos are not)
 docker/      Dockerfiles (planned, empty)
 demo/        GIFs of held-out replays (MP4s in demo/videos/ are git-ignored)
@@ -764,15 +766,99 @@ scripts/run_live_demo.sh                    # 3 held-out runs + GIFs -> results/
 REALTIME=0 scripts/run_live_demo.sh         # skip the 1 h realtime run
 ```
 
-Running the two processes by hand, e.g. with the client on another host (not tested
-yet; the client needs this repo and the sim env):
+Running the two processes by hand on one machine (for another machine, see the next
+section):
 
 ```bash
-python -m hil.server --backend trt_fp16 --bind 0.0.0.0:5555       # on the Orin; --backend ort_cpu for ONNX Runtime
-python -m hil.client --server <orin-ip>:5555 --mode lockstep --seeds heldout --out results/hil/<run>
-python -m hil.client --server <orin-ip>:5555 --mode realtime --deadline-ms 40 --seeds heldout --out results/hil/<run>
-python scripts/render_demo.py --server <orin-ip>:5555               # demo GIFs (needs results/hil/lockstep_fp16)
+python -m hil.server --backend trt_fp16          # default bind 127.0.0.1:5555; --backend ort_cpu for ONNX Runtime
+python -m hil.client --server 127.0.0.1:5555 --mode lockstep --seeds heldout --out results/hil/<run>
+python -m hil.client --server 127.0.0.1:5555 --mode realtime --deadline-ms 40 --seeds heldout --out results/hil/<run>
+python scripts/render_demo.py --server 127.0.0.1:5555   # demo GIFs (needs results/hil/lockstep_fp16)
 ```
+
+## Real hardware-in-the-loop (laptop + Orin)
+
+**Not run yet: every result cell below marked TBD.** The simulator client
+(`hil.client`) runs on a Windows laptop and the policy server (`hil.server`,
+TensorRT FP16, seed 1 final) on the Orin, over the home network.
+- **Laptop:** needs no PyTorch, ONNX Runtime or TensorRT. Its setup (conda env
+  `dronenav_client`, PyBullet, gym-pybullet-drones at the same pinned commit) is in
+  [docs/laptop_setup.md](docs/laptop_setup.md).
+- **Env check:** `python scripts/check_client_env.py` (any OS) runs a 20-step
+  headless sim and renders one depth frame.
+
+**Safety.**
+- The server has a shared token but **no encryption**. Use it only on your home
+  network or your own phone hotspot, **never on public Wi-Fi**, and stop the server
+  (Ctrl+C) when done.
+- The default bind is loopback. Binding to a LAN address must be explicit, and the
+  server refuses it without a token (`--token` or `DRONENAV_HIL_TOKEN`). A missing
+  or wrong token is refused with an error.
+- The token travels in clear text: it keeps other devices from using the server by
+  accident, but it does not protect against an attacker on the same network.
+- A client that doesn't finish the handshake within 10 s is dropped.
+
+**How results are compared across machines.** PyBullet physics floats can differ by
+platform (CPU, OS, compiler, PyBullet build). On Windows, conda-forge's PyBullet
+"3.25" stands in for pip's 3.2.7, which has no Windows wheels.
+- An episode can therefore end differently on the laptop even with identical
+  actions, so the comparison is by **success and collision rates with 95% Wilson
+  intervals, not by per-episode identity**.
+- On the same machine (Orin client + Orin server) all runs above matched the local
+  engine run on **500 / 500** episodes, outcome and step count.
+- With 100 seeds the intervals are wide (about ±5 pp), so only large differences
+  would show.
+
+**Commands.** On the Orin:
+
+```bash
+hostname -I                                        # LAN IP (ignore 172.17.x, docker)
+python -c "import secrets; print(secrets.token_urlsafe(16))"
+export DRONENAV_HIL_TOKEN=<token>
+python -m hil.net_echo server --bind <ORIN_IP>:5555   # 1. echo (no inference); Ctrl+C when the laptop's echo test is done
+python -m hil.server --bind <ORIN_IP>:5555            # 2-4. policy server; Ctrl+C when done
+sudo ufw status                                    # only if "active": the port must be allowed (your decision)
+```
+
+On the laptop (Anaconda Prompt, repo root, `set DRONENAV_HIL_TOKEN=<token>`).
+Windows Firewall needs no change, because the laptop only connects out.
+
+```bat
+python -m hil.net_echo client --server <ORIN_IP>:5555 --out results\hil\laptop_echo.json
+python -m hil.client --server <ORIN_IP>:5555 --mode lockstep --seeds 1000001000:20 --out results\hil\laptop_lockstep_20 --reference results\deploy\curriculum_s1\task_episodes.csv --reference-policy trt_fp16
+python -m hil.client --server <ORIN_IP>:5555 --mode lockstep --seeds 1000001000:100 --out results\hil\laptop_lockstep_100 --reference results\deploy\curriculum_s1\task_episodes.csv --reference-policy trt_fp16
+python -m hil.client --server <ORIN_IP>:5555 --mode realtime --deadline-ms 40 --seeds 1000001000:100 --out results\hil\laptop_realtime_100 --reference results\deploy\curriculum_s1\task_episodes.csv --reference-policy trt_fp16
+```
+
+`scripts\run_client.bat check|echo|lockstep20|lockstep100|realtime100 <ORIN_IP>:5555`
+runs the same commands.
+
+**Network only** (`hil.net_echo`: same framing, no inference), round trip in ms
+(mean / p50 / p99). The loopback row was measured on the Orin, client and server on
+the same machine ([results/hil/orin_loopback_echo.json](results/hil/orin_loopback_echo.json)):
+
+| Link | 64 B, back to back | float32 OBS (16 KiB), back to back | float32 OBS, paced at 20 Hz |
+|---|---|---|---|
+| Orin loopback | 0.07 / 0.07 / 0.09 | 0.08 / 0.08 / 0.09 | 0.30 / 0.32 / 0.41 |
+| Laptop → Orin, Wi-Fi | TBD | TBD | TBD |
+
+**Held-out results**, first 20 / 100 held-out env_default seeds. The Orin rows are
+measured (the same seeds from the single-machine lockstep run):
+
+| Run | Seeds | Success [95% CI] | Collision [95% CI] | Deadline misses |
+|---|---|---|---|---|
+| Orin client + Orin server, lockstep | 20 | 100% [83.9, 100] | 0% [0, 16.1] | – |
+| Orin client + Orin server, lockstep | 100 | 93% [86.3, 96.6] | 7% [3.4, 13.7] | – |
+| Laptop client + Orin server, lockstep | 20 | TBD | TBD | – |
+| Laptop client + Orin server, lockstep | 100 | TBD | TBD | – |
+| Laptop client + Orin server, realtime 20 Hz | 100 | TBD | TBD | TBD |
+
+**Latency over the LAN** (laptop client clock):
+
+| Run | RTT mean / p50 / p95 / p99 (ms) | Server inference mean (ms) | Network + serialisation mean (ms) | Laptop sim step mean (ms) | Share of the 50 ms period (RTT mean / p99) |
+|---|---|---|---|---|---|
+| Laptop lockstep, 100 seeds | TBD | TBD | TBD | TBD | TBD |
+| Laptop realtime 20 Hz, 100 seeds | TBD | TBD | TBD | TBD | TBD |
 
 ## Limitations
 
