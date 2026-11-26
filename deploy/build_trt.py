@@ -56,7 +56,8 @@ def main(argv=None) -> None:
             onnx_bytes, prec, depth_shape=depth_shape, state_shape=state_shape,
             opt_batch=e["opt_batch"], max_batch=e["max_batch"], workspace_mb=e["workspace_mb"],
             calib=calib if prec == "int8" else None, calib_batch=e["int8_calib_batch"],
-            int8_fp16_fallback=e["int8_fp16_fallback"],
+            int8_fp16_fallback=e["int8_fp16_fallback"], allow_tf32=e["allow_tf32"],
+            int8_force_layers=e["int8_force_layers"],
             calib_cache=out / "int8_calibration.cache" if prec == "int8" else None, verbose=args.verbose)
         path = out / f"actor_{prec}.engine"
         path.write_bytes(engine)
@@ -66,7 +67,8 @@ def main(argv=None) -> None:
         if prec == "int8":
             info["calibration_seeds"] = cfg["record"]["calibration"]
         report[prec] = info
-        print(f"{prec}: {info['engine_bytes'] / 1024:.0f} KiB in {info['build_s']} s -> {path}"
+        print(f"{prec}: {info['engine_bytes'] / 1024:.0f} KiB in {info['build_s']} s, compute layers by kernel "
+              f"precision {info['layer_precision_counts']} -> {path}"
               + (f" (calibrated on {info['calibration_samples']} observations)" if prec == "int8" else ""),
               flush=True)
     report_path.write_text(json.dumps(report, indent=2, default=str))

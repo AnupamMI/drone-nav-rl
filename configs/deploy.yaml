@@ -28,6 +28,11 @@ engine:
   workspace_mb: 512
   int8_calib_batch: 64      # calibration batch size
   int8_fp16_fallback: true  # let TensorRT run layers it cannot quantise in FP16 rather than FP32
+  # Added after the first build, before any benchmark number: TensorRT's default TF32
+  # made the "FP32" engine run TF32 convs, and with INT8 only *permitted* it chose no
+  # INT8 kernel at all at batch 1. See deploy/trt_engine.py:build_engine.
+  allow_tf32: false         # FP32 layers compute in true FP32
+  int8_force_layers: true   # conv / matmul layers requested in INT8 (PREFER_PRECISION_CONSTRAINTS)
 
 benchmark:
   warmup_iters: 300

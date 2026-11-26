@@ -135,6 +135,9 @@ def test_trt_engine_matches_torch(tiny_policy, precision, tol):
     ref = torch_actions(tiny_policy, depth, state)
     assert np.abs(batch1 - ref).max() <= tol
     assert np.abs(batch8 - batch1).max() <= tol
+    from deploy.trt_engine import layer_precisions, precision_counts
+    counts = precision_counts(layer_precisions(engine))
+    assert counts.get(precision, 0) > 0 and "tf32" not in counts  # really runs the requested precision
     with pytest.raises(ValueError, match="outside engine profile"):
         actor(np.zeros((9, *d_shape), np.float32), np.zeros((9, *s_shape), np.float32))
 
@@ -158,3 +161,22 @@ def test_outcome_diff_and_clock_info():
     assert d["changed"] == [{"seed": 2, "a": ["collision", 40], "b": ["success", 120]}]
     c = clock_info()  # reads sysfs only
     assert set(c) >= {"cpu", "gpu", "cpu_locked", "gpu_locked", "clocks_locked"}
+
+
+@pytest.mark.parametrize("tactic,prec", [  # real kernel names from this Orin's engines (TensorRT 10.3)
+    ("sm80_xmma_fprop_implicit_gemm_indexed_wo_smem_i8i8_i8i32_f32_nhwckrsc_nhwc_tilesize128x16x64", "int8"),
+    ("sm80_xmma_fprop_implicit_gemm_interleaved_i8f16_i8i32_f32_nchw_vect_c_32kcrs", "int8"),
+    ("sm70_xmma_fprop_conv1x1_i8f32_f32_f32_nchw_vect_c_4kcrs_vect_c_4_nchw_simt_small_batch", "int8"),
+    ("sm80_xmma_fprop_implicit_gemm_indexed_wo_smem_f16f16_f16f16_f16_nhwckrsc_nhwc", "fp16"),
+    ("sm80_xmma_gemm_f16f16_f16f32_f32_nn_n_tilesize32x32x64_stage6", "fp16"),
+    ("sm80_xmma_fprop_implicit_gemm_indexed_wo_smem_f32f32_tf32f32_f32_nhwckrsc_nhwc", "tf32"),
+    ("sm80_xmma_fprop_implicit_gemm_f32f32_f32f32_f32_nchwkcrs_nchw_tilesize32x32x8", "fp32"),
+    ("ampere_sgemm_32x32_sliced1x4_relu_nn_v1", "fp32"),
+])
+def test_kernel_precision_from_tactic_name(tactic, prec):
+    from deploy.trt_engine import kernel_precision, precision_counts
+
+    assert kernel_precision(tactic) == prec
+    layers = [{"LayerType": "CaskConvolution", "TacticName": tactic}, {"LayerType": "kgen", "TacticName": "__myl_Tan"},
+              {"LayerType": "gemm", "TacticName": tactic}, {"LayerType": "Reformat", "TacticName": ""}]
+    assert precision_counts(layers) == {prec: 2}

@@ -81,8 +81,18 @@ def build_engine(onnx_bytes: bytes, precision: str, *, depth_shape: tuple, state
                  opt_batch: int = 1, max_batch: int = 8, workspace_mb: int = 512,
                  calib: tuple[np.ndarray, np.ndarray] | None = None, calib_batch: int = 64,
                  int8_fp16_fallback: bool = True, calib_cache: Path | None = None,
+                 allow_tf32: bool = False, int8_force_layers: bool = True,
                  verbose: bool = False) -> tuple[bytes, dict]:
-    """Return ``(serialized_engine, build_info)``. ``depth_shape``/``state_shape`` exclude batch."""
+    """Return ``(serialized_engine, build_info)``. ``depth_shape``/``state_shape`` exclude batch.
+
+    - ``allow_tf32=False`` clears TensorRT's default TF32 flag, so FP32 layers really
+      compute in FP32 (TensorRT otherwise picks TF32 tensor-core kernels for convs).
+    - INT8 and FP16 flags only *permit* those precisions; at batch 1 TensorRT may pick
+      FP32 kernels for every layer (it did for this actor: an "INT8" engine with no INT8
+      kernel). ``int8_force_layers`` marks every convolution and matrix multiply as
+      INT8 with PREFER_PRECISION_CONSTRAINTS, so the engine is really quantized
+      (TensorRT warns and falls back per layer only if it has no INT8 kernel).
+    """
     trt = _trt()
     if precision not in ("fp32", "fp16", "int8"):
         raise ValueError(precision)
@@ -97,6 +107,8 @@ def build_engine(onnx_bytes: bytes, precision: str, *, depth_shape: tuple, state
     config = builder.create_builder_config()
     config.set_memory_pool_limit(trt.MemoryPoolType.WORKSPACE, workspace_mb << 20)
     config.profiling_verbosity = trt.ProfilingVerbosity.DETAILED  # per-layer precision in the inspector
+    if not allow_tf32:
+        config.clear_flag(trt.BuilderFlag.TF32)
     profile = builder.create_optimization_profile()
     for name, shape in zip(ONNX_INPUT_NAMES, (depth_shape, state_shape)):
         profile.set_shape(name, (1, *shape), (opt_batch, *shape), (max_batch, *shape))
@@ -115,6 +127,12 @@ def build_engine(onnx_bytes: bytes, precision: str, *, depth_shape: tuple, state
             config.set_flag(trt.BuilderFlag.FP16)
         calibrator = make_calibrator(calib[0], calib[1], calib_batch, calib_cache)
         config.int8_calibrator = calibrator
+        if int8_force_layers:
+            config.set_flag(trt.BuilderFlag.PREFER_PRECISION_CONSTRAINTS)
+            for i in range(network.num_layers):
+                layer = network.get_layer(i)
+                if layer.type in (trt.LayerType.CONVOLUTION, trt.LayerType.MATRIX_MULTIPLY):
+                    layer.precision = trt.int8
         # calibration runs at a fixed batch: give it its own static profile
         cprof = builder.create_optimization_profile()
         for name, shape in zip(ONNX_INPUT_NAMES, (depth_shape, state_shape)):
@@ -127,6 +145,8 @@ def build_engine(onnx_bytes: bytes, precision: str, *, depth_shape: tuple, state
     info = {"precision": precision, "tensorrt": trt.__version__, "opt_batch": opt_batch,
             "max_batch": max_batch, "workspace_mb": workspace_mb,
             "int8_fp16_fallback": bool(int8_fp16_fallback) if precision == "int8" else None,
+            "int8_force_layers": bool(int8_force_layers) if precision == "int8" else None,
+            "allow_tf32": bool(allow_tf32),
             "calibration_samples": None if calibrator is None else calibrator.n_batches * calib_batch,
             "engine_bytes": serialized.nbytes}
     return bytes(serialized), info
@@ -148,16 +168,38 @@ def layer_precisions(engine_bytes: bytes) -> list[dict]:
     return [x if isinstance(x, dict) else {"name": x} for x in layers]
 
 
+def kernel_precision(tactic: str) -> str | None:
+    """Compute precision of a TensorRT conv / GEMM kernel from its tactic name (the
+    inspector reports tensor formats as 'N/A' for dynamic-shape engines). Kernel names
+    spell the operand types, e.g. ``..._i8i8_i8i32_f32_...`` (INT8 weights and
+    activations), ``..._i8f16_i8i32_...`` / ``..._i8f32_...`` (INT8 weights, INT32
+    accumulate), ``..._f16f16_...``, ``..._tf32f32_...``, ``..._f32f32_...``."""
+    import re
+
+    t = tactic.lower()
+    if re.search(r"_i8(i8|f16|f32)", t):
+        return "int8"
+    if "tf32" in t:
+        return "tf32"
+    if "f16f16" in t or re.search(r"h(884|1688|16816)", t):
+        return "fp16"
+    if "f32f32" in t or "sgemm" in t:
+        return "fp32"
+    return "other"
+
+
+def is_compute_layer(layer: dict) -> bool:
+    """Convolution / GEMM kernels (Cask convs, Myelin gemm and fused gemm layers)."""
+    tactic = str(layer.get("TacticName", "")).lower()
+    return str(layer.get("LayerType", "")).startswith("Cask") or (
+        layer.get("LayerType") in ("gemm", "fusion") and ("gemm" in tactic or "conv" in tactic))
+
+
 def precision_counts(layers: list[dict]) -> dict:
-    """How many engine layers compute in each precision (from their output tensors' format)."""
+    """Number of compute layers (convolutions and GEMMs) per kernel precision."""
     from collections import Counter
 
-    c = Counter()
-    for x in layers:
-        outs = x.get("Outputs") or []
-        fmt = (outs[0].get("Format/Datatype", "") if outs and isinstance(outs[0], dict) else "") or "unknown"
-        c["int8" if "Int8" in fmt else "fp16" if "Half" in fmt else "fp32" if "Float" in fmt else fmt] += 1
-    return dict(c)
+    return dict(Counter(kernel_precision(str(x.get("TacticName", ""))) for x in layers if is_compute_layer(x)))
 
 
 class TrtActor:
