@@ -102,14 +102,14 @@ def serve_client(conn: socket.socket, actor: Actor, log=print, power_out: Path |
         log(f"refused client: {reason}")
         return stats
     wire = hello["obs_spec"]["dtype"]
-    P.send_json(conn, P.HELLO_ACK, {**actor.info, "obs_spec": {**actor.obs_spec(), "dtype": wire}})
-    log(f"client hello: mode={hello.get('mode')} dtype={wire} policy_hz={hello.get('policy_hz')} "
-        f"git={hello.get('git_commit')}")
     ts = None
-    if power_out is not None:
+    if power_out is not None:  # started BEFORE HELLO_ACK: its start-up wait must not delay the first OBS
         from deploy.power import TegraStats
         ts = TegraStats(100).__enter__()
         t_power = time.perf_counter()
+    P.send_json(conn, P.HELLO_ACK, {**actor.info, "obs_spec": {**actor.obs_spec(), "dtype": wire}})
+    log(f"client hello: mode={hello.get('mode')} dtype={wire} policy_hz={hello.get('policy_hz')} "
+        f"git={hello.get('git_commit')}")
     try:
         while True:
             h, payload = P.recv_message(conn)

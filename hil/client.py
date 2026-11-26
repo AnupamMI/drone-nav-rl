@@ -13,12 +13,13 @@ server only maps observations to actions. Modes:
   action is applied (zero on the first step) and the late ACT is discarded.
   ``--extra-delay-ms`` adds a fixed delay before each ACT may be used.
 
-Writes <out>/steps.csv (one row per step), episodes.csv and summary.json.
+Writes <out>/steps.csv.gz (one row per step), episodes.csv and summary.json.
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import json
 import select
 import socket
@@ -286,7 +287,7 @@ def main(argv=None) -> None:
         client.close()
         env.close()
 
-    with open(out / "steps.csv", "w", newline="") as fh:
+    with gzip.open(out / "steps.csv.gz", "wt", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=STEP_FIELDS)
         w.writeheader()
         for r in step_rows:
