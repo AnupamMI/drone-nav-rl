@@ -64,3 +64,7 @@ id_ed25519*
 
 # Deployment artifacts: ONNX, engines, recorded observations (rebuilt per device)
 deploy/artifacts/
+
+# Demo videos stay out of git (GIFs for the README live in demo/)
+*.mp4
+demo/videos/
