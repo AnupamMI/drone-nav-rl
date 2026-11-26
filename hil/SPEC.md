@@ -1,9 +1,11 @@
 # Hardware-in-the-loop: sim ↔ Orin spec (v0)
 
 **Status:** v0 is implemented (`hil/protocol.py`, `hil/server.py`, `hil/client.py`,
-`tests/test_hil.py`). So far it has run only as a client/server deployment on a
-single machine, over loopback. Measured results are in the README section "Live demo
-(client/server)". Differences from the original draft are marked *(as built)*.
+`tests/test_hil.py`). It has run on a single machine over loopback (README section
+"Live demo (client/server)"). It has also run with the client on a Windows laptop
+(conda-forge PyBullet) and the server on the Orin, over home Wi-Fi (README section
+"Real hardware-in-the-loop (laptop + Orin)"). Differences from the original draft
+are marked *(as built)*.
 
 **Goal:** run the closed loop with the policy on the Orin and the simulator in a
 separate process (on a host PC, or on the Orin itself over loopback). Measure what
@@ -160,4 +162,12 @@ tests/test_hil.py          protocol unit tests, ONNX Runtime loopback (CPU), Ten
 ```
 
 How to run, on loopback and over Ethernet: README, section "Live demo (client/server)".
-Not done yet: a run with the client on another machine, and the injected-delay sweep.
+A run with the client on another machine has been done: a Windows laptop (conda-forge
+PyBullet) ran against the Orin server over home Wi-Fi, in lockstep on 500 held-out
+seeds and in realtime on 100 seeds. Results and open questions are in the README
+section "Real hardware-in-the-loop (laptop + Orin)":
+- the deadline-miss cause is a hypothesis
+- 84 steps were counted on time although their RTT exceeded 40 ms; this is unexplained
+- `late_by_ms` is logged one row off on missed steps
+
+Not done yet: the injected-delay sweep.

@@ -879,15 +879,17 @@ TensorRT FP16 evaluation of the same engine on the Orin
 | Laptop client + Orin server, lockstep (subset of the 500 run) | first 100 | 95.0% [88.8, 97.8] | 5.0% [2.2, 11.2] | – | – |
 | Laptop client + Orin server, realtime 20 Hz, deadline 40 ms | first 100 | 89.0% [81.4, 93.7] | 11.0% [6.3, 18.6] | 88 / 100 | 2222 / 13831 steps (16.1%) |
 
+- **Lockstep, 20 seeds:** all 20 outcomes match the reference, but 3 of the 20
+  episodes end at a different step. The trajectories are therefore not identical
+  to the reference, even where the outcome is the same.
 - **Lockstep, 500 seeds:** the success and collision rates are close to the
   reference (95.2% vs 94.8%, 4.8% vs 5.2%), and the intervals overlap.
-- **12 seeds end differently from the reference**, and the changes go both ways:
-  - 7 seeds went from collision to success: 1000001034, 1000001041, 1000001067,
-    1000001127, 1000001185, 1000001238, 1000001302.
-  - 5 seeds went from success to collision: 1000001070, 1000001112, 1000001168,
-    1000001193, 1000001374.
-  - Even among the first 20 seeds, where all outcomes match, 3 of 20 episodes end
-    at a different step.
+- **12 of the 500 seeds end differently from the reference.** They split both
+  ways, 7 collision → success and 5 success → collision:
+  - collision → success: 1000001034, 1000001041, 1000001067, 1000001127,
+    1000001185, 1000001238, 1000001302.
+  - success → collision: 1000001070, 1000001112, 1000001168, 1000001193,
+    1000001374.
 - **Untested hypothesis** for those differences: the laptop runs a different
   PyBullet build (conda-forge "3.25" on Windows instead of pip 3.2.7). No run has
   isolated this.
@@ -942,9 +944,27 @@ TensorRT FP16 evaluation of the same engine on the Orin
 
 ## Limitations
 
-- Simulation only: there is no physical drone. Results are sim-to-sim. The
-  client/server loop has only run on one machine over loopback. A client on a
-  separate host (hardware-in-the-loop) and real flight are not done.
+- **Simulation only:** there is no physical drone, and results are sim-to-sim.
+  Real flight is not done.
+- **Hardware-in-the-loop was measured once, on one network.** A simulator client on
+  a Windows laptop (conda-forge PyBullet) ran against the Orin policy server over
+  my home Wi-Fi: lockstep on all 500 held-out seeds and realtime (20 Hz, 40 ms
+  deadline) on the first 100. See "Real hardware-in-the-loop (laptop + Orin)".
+  Limits of that measurement:
+  - **One network:** a single home Wi-Fi in a single session. Its latency tail
+    (echo max 215 to 465 ms) may not carry over to other networks.
+  - **Realtime ran only 100 seeds.** The 95% intervals are 10 to 12 pp wide in
+    total, so only large changes in success or collision would show.
+  - **The cause of the deadline misses is a hypothesis.** The proposed mechanism
+    (Wi-Fi stalls put the client behind its fixed 50 ms schedule) has not been
+    isolated in a dedicated test.
+  - **84 realtime steps are unexplained:** they were counted as on time although
+    their RTT exceeded 40 ms (max 51.3 ms).
+  - **`late_by_ms` is logged one row off on missed steps:** the value on a missed
+    step is the lateness of the previous step's ACT. The code is unchanged.
+  - **The 12 lockstep seeds that end differently** have no confirmed cause. A
+    different PyBullet build is an untested hypothesis.
+  - **The injected-delay sweep (`--extra-delay-ms`) has not been run.**
 - Depth comes from a perfect simulated camera. Real depth sensors add noise, holes
   and latency, which will be only partly modeled (if at all).
 - Obstacles are static boxes and cylinders in a bounded arena, with no moving
