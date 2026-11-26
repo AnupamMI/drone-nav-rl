@@ -1,0 +1,12 @@
+# Seed 0 final checkpoint: accuracy-retention check only (agreement + held-out task),
+#   python -m deploy.benchmark --config configs/deploy_s0.yaml --skip-latency
+# Everything not listed here comes from deploy.yaml.
+extends: configs/deploy.yaml
+model: runs/curriculum_s0/final_model.zip
+out_dir: deploy/artifacts/curriculum_s0
+results_dir: results/deploy/curriculum_s0
+record:
+  calibration: {start: 10000, count: 64}        # seed-0 training seeds, k = 1250..1257
+task:
+  reference_episodes: {path: results/final_eval/curriculum_s0/env_default/episodes.csv,
+                       policy: ppo_curriculum_final}

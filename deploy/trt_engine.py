@@ -96,6 +96,7 @@ def build_engine(onnx_bytes: bytes, precision: str, *, depth_shape: tuple, state
 
     config = builder.create_builder_config()
     config.set_memory_pool_limit(trt.MemoryPoolType.WORKSPACE, workspace_mb << 20)
+    config.profiling_verbosity = trt.ProfilingVerbosity.DETAILED  # per-layer precision in the inspector
     profile = builder.create_optimization_profile()
     for name, shape in zip(ONNX_INPUT_NAMES, (depth_shape, state_shape)):
         profile.set_shape(name, (1, *shape), (opt_batch, *shape), (max_batch, *shape))
@@ -134,16 +135,29 @@ def build_engine(onnx_bytes: bytes, precision: str, *, depth_shape: tuple, state
 def layer_precisions(engine_bytes: bytes) -> list[dict]:
     """Per-layer info from the engine inspector (precision actually chosen per layer).
 
-    Detailed info needs the engine built with ProfilingVerbosity.DETAILED; with the
-    default verbosity TensorRT returns layer names only, which is still recorded."""
+    build_engine sets ProfilingVerbosity.DETAILED, so each layer carries its chosen
+    precision / tactic."""
     trt = _trt()
     engine = trt.Runtime(make_logger()).deserialize_cuda_engine(engine_bytes)
     insp = engine.create_engine_inspector()
     raw = insp.get_engine_information(trt.LayerInformationFormat.JSON)
     try:
-        return json.loads(raw).get("Layers", [])
+        layers = json.loads(raw).get("Layers", [])
     except json.JSONDecodeError:
         return [{"raw": raw}]
+    return [x if isinstance(x, dict) else {"name": x} for x in layers]
+
+
+def precision_counts(layers: list[dict]) -> dict:
+    """How many engine layers compute in each precision (from their output tensors' format)."""
+    from collections import Counter
+
+    c = Counter()
+    for x in layers:
+        outs = x.get("Outputs") or []
+        fmt = (outs[0].get("Format/Datatype", "") if outs and isinstance(outs[0], dict) else "") or "unknown"
+        c["int8" if "Int8" in fmt else "fp16" if "Half" in fmt else "fp32" if "Float" in fmt else fmt] += 1
+    return dict(c)
 
 
 class TrtActor:
@@ -176,7 +190,7 @@ class TrtActor:
             }
         return self._buf[b]
 
-    def __call__(self, depth: np.ndarray, state: np.ndarray) -> np.ndarray:
+    def __call__(self, depth: np.ndarray, state: np.ndarray, clip: bool = True) -> np.ndarray:
         t = self.torch
         b = depth.shape[0]
         if not 1 <= b <= self.max_batch:
@@ -194,8 +208,8 @@ class TrtActor:
                 self.ctx.set_tensor_address(name, tensor.data_ptr())
             if not self.ctx.execute_async_v3(self.stream.cuda_stream):
                 raise RuntimeError("TensorRT execution failed")
-            out = buf[ONNX_OUTPUT_NAMES[0]].cpu()  # synchronises the stream
-        return np.clip(out.numpy(), -1.0, 1.0)
+            out = buf[ONNX_OUTPUT_NAMES[0]].cpu().numpy()  # synchronises the stream
+        return np.clip(out, -1.0, 1.0) if clip else out
 
 
 class TrtPolicyFactory:

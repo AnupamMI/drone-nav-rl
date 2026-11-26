@@ -31,14 +31,32 @@ def _overlaps(a: range, b: tuple[int, int]) -> bool:
     return a.start < b[1] and b[0] < a.stop
 
 
+def _inside(a: range, b: tuple[int, int]) -> bool:
+    return b[0] <= a.start and a.stop <= b[1]
+
+
+def _read(path: Path) -> dict:
+    """YAML with optional ``extends: <path>`` (deep-merged under this file)."""
+    from envs.config import deep_merge
+
+    cfg = yaml.safe_load(path.read_text())
+    if base := cfg.pop("extends", None):
+        cfg = deep_merge(_read(resolve(base)), cfg)
+    return cfg
+
+
 def load_deploy_config(path: str | Path | None = None) -> dict:
-    cfg = yaml.safe_load(Path(path or DEFAULT_DEPLOY_CONFIG).read_text())
+    cfg = _read(resolve(path) if path else DEFAULT_DEPLOY_CONFIG)
     rec = cfg["record"]
     cal, agr = seed_range(rec["calibration"]), seed_range(rec["agreement"])
-    for name, r in (("calibration", cal), ("agreement", agr)):
-        for owner, span in RESERVED.items():
-            if _overlaps(r, span):
-                raise ValueError(f"record.{name} seeds overlap the {owner} seeds {span}")
+    # INT8 calibration: training or selection seeds only, never held-out
+    if not (_inside(cal, RESERVED["training"]) or _inside(cal, RESERVED["selection"])):
+        raise ValueError(f"record.calibration seeds must lie inside the training {RESERVED['training']} "
+                         f"or selection {RESERVED['selection']} seeds (never heldout)")
+    # agreement: a fresh range, used by nothing else
+    for owner, span in RESERVED.items():
+        if _overlaps(agr, span):
+            raise ValueError(f"record.agreement seeds overlap the {owner} seeds {span}")
     if _overlaps(cal, (agr.start, agr.stop)):
         raise ValueError("record.calibration and record.agreement seeds overlap")
     task = seed_range(cfg["task"]["seeds"])

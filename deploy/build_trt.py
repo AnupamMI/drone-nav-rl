@@ -37,7 +37,7 @@ def main(argv=None) -> None:
     shapes = json.loads((out / "actor_onnx.json").read_text())["inputs"]
     depth_shape, state_shape = (tuple(v) for v in shapes.values())
 
-    from deploy.trt_engine import build_engine, layer_precisions
+    from deploy.trt_engine import build_engine, layer_precisions, precision_counts
 
     e = cfg["engine"]
     calib = None
@@ -60,7 +60,11 @@ def main(argv=None) -> None:
             calib_cache=out / "int8_calibration.cache" if prec == "int8" else None, verbose=args.verbose)
         path = out / f"actor_{prec}.engine"
         path.write_bytes(engine)
-        info.update(path=str(path), build_s=round(time.perf_counter() - t0, 1), layers=layer_precisions(engine))
+        layers = layer_precisions(engine)
+        info.update(path=str(path), build_s=round(time.perf_counter() - t0, 1),
+                    layer_precision_counts=precision_counts(layers), layers=layers)
+        if prec == "int8":
+            info["calibration_seeds"] = cfg["record"]["calibration"]
         report[prec] = info
         print(f"{prec}: {info['engine_bytes'] / 1024:.0f} KiB in {info['build_s']} s -> {path}"
               + (f" (calibrated on {info['calibration_samples']} observations)" if prec == "int8" else ""),

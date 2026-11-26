@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import yaml
 
-from deploy.benchmark import agreement_stats, latency_stats, task_verdict, wilson
+from deploy.benchmark import agreement_stats, clock_info, latency_stats, outcome_diff, task_verdict, wilson
 from deploy.config import load_deploy_config
 from deploy.power import parse_line, summarize
 from deploy.record_obs import cap, subsample
@@ -25,15 +25,29 @@ RUN_TRT = os.environ.get("DRONENAV_TRT_TESTS") == "1"
 
 def test_deploy_config_loads_and_seed_sets_are_disjoint():
     cfg = load_deploy_config()
-    assert cfg["model"] == "runs/curriculum_s0/final_model.zip"
+    assert cfg["model"] == "runs/curriculum_s1/final_model.zip"
     assert cfg["task"]["seeds"] == {"start": 1_000_001_000, "count": 500}
+    # calibration = seed-1 training seeds (base 1e6 + worker + 8k), k = 1250..1257
+    assert cfg["record"]["calibration"] == {"start": 1_010_000, "count": 64}
+
+
+def test_deploy_s0_config_extends_the_default():
+    s0, s1 = load_deploy_config("configs/deploy_s0.yaml"), load_deploy_config()
+    assert s0["model"] == "runs/curriculum_s0/final_model.zip" and s0["out_dir"].endswith("curriculum_s0")
+    assert s0["record"]["calibration"] == {"start": 10_000, "count": 64}
+    assert s0["record"]["agreement"] == s1["record"]["agreement"] and s0["engine"] == s1["engine"]
+    assert s0["task"]["reference_episodes"]["policy"] == "ppo_curriculum_final"
+    assert s0["task"]["max_success_drop"] == s1["task"]["max_success_drop"]
 
 
 @pytest.mark.parametrize("patch,match", [
-    ({"record": {"calibration": {"start": 1_000_001_100, "count": 10}}}, "heldout"),
-    ({"record": {"calibration": {"start": 1_000_000_050, "count": 10}}}, "selection"),
+    ({"record": {"calibration": {"start": 1_000_001_100, "count": 10}}}, "never heldout"),
+    ({"record": {"calibration": {"start": 1_000_003_000, "count": 10}}}, "never heldout"),   # unreserved range
+    ({"record": {"calibration": {"start": 1_000_000_095, "count": 10}}}, "never heldout"),   # straddles selection
+    ({"record": {"calibration": {"start": 999_999_990, "count": 20}}}, "never heldout"),     # straddles training
     ({"record": {"agreement": {"start": 5, "count": 10}}}, "training"),
-    ({"record": {"agreement": {"start": 1_000_003_010, "count": 10}}}, "overlap"),
+    ({"record": {"agreement": {"start": 1_000_001_400, "count": 200}}}, "heldout"),
+    ({"record": {"agreement": {"start": 1_000_000_050, "count": 10}}}, "selection"),
     ({"task": {"seeds": {"start": 1_000_000_000, "count": 100}}}, "held-out"),
     ({"benchmark": {"backends": ["trt_int4"]}}, "unknown backends"),
 ])
@@ -123,3 +137,24 @@ def test_trt_engine_matches_torch(tiny_policy, precision, tol):
     assert np.abs(batch8 - batch1).max() <= tol
     with pytest.raises(ValueError, match="outside engine profile"):
         actor(np.zeros((9, *d_shape), np.float32), np.zeros((9, *s_shape), np.float32))
+
+
+def test_calibration_may_use_selection_seeds(tmp_path):
+    from deploy.config import DEFAULT_DEPLOY_CONFIG
+    from envs.config import deep_merge
+
+    cfg = deep_merge(yaml.safe_load(DEFAULT_DEPLOY_CONFIG.read_text()),
+                     {"record": {"calibration": {"start": 1_000_000_000, "count": 100}}})
+    p = tmp_path / "d.yaml"
+    p.write_text(yaml.safe_dump(cfg))
+    assert load_deploy_config(p)["record"]["calibration"]["count"] == 100
+
+
+def test_outcome_diff_and_clock_info():
+    a = {1: ("success", 100), 2: ("collision", 40), 3: ("success", 90)}
+    b = {1: ("success", 100), 2: ("success", 120), 3: ("success", 91), 4: ("timeout", 400)}
+    d = outcome_diff(a, b)
+    assert (d["n"], d["same_reason"], d["same_reason_and_steps"]) == (3, 2, 1)
+    assert d["changed"] == [{"seed": 2, "a": ["collision", 40], "b": ["success", 120]}]
+    c = clock_info()  # reads sysfs only
+    assert set(c) >= {"cpu", "gpu", "cpu_locked", "gpu_locked", "clocks_locked"}
