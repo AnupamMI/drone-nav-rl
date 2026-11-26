@@ -4,15 +4,15 @@ Depth-based obstacle-avoidance navigation for a quadrotor with deep reinforcemen
 learning. A PPO policy is trained in simulation and compared against a classical
 planner. The policy is exported to ONNX / TensorRT and benchmarked on an NVIDIA Jetson
 AGX Orin. A policy server and a simulator client close the loop over TCP: observations
-go in and actions come out. So far both run on a single machine. Next: the simulator
-client on a Windows laptop and the policy server on the Orin, over the LAN
-(hardware-in-the-loop). This is set up, but its results are not measured yet.
+go in and actions come out. This has run on a single machine over loopback. It has
+also run as hardware-in-the-loop, measured on 2026-11-26 (IST): the simulator client
+ran on a Windows 11 laptop and the policy server on the Orin, over home Wi-Fi, in
+lockstep on 500 held-out seeds and in realtime on 100.
 
-> **Status: Work in progress: training, evaluation, the TensorRT benchmark and the
-> single-machine client/server demo are final; hardware-in-the-loop (laptop client +
-> Orin server) is set up but not yet run.** Every number in this README
-> comes from a real run. Cells marked *TBD* have not been measured yet, and nothing
-> unmeasured is claimed.
+> **Status:** done: training, evaluation, the TensorRT benchmark, the single-machine
+> client/server demo and the laptop + Orin hardware-in-the-loop runs. Still open: a
+> demo video, a Hugging Face model release and a write-up. Every number in this
+> README comes from a real run, and nothing unmeasured is claimed.
 
 **Hardware:** Jetson AGX Orin, JetPack 6, L4T R36.4.7, CUDA 12.6, TensorRT 10.3
 (power mode MAXN).
@@ -33,8 +33,11 @@ client on a Windows laptop and the policy server on the Orin, over the LAN
 - **Deployment:** PyTorch → ONNX → TensorRT (FP32/FP16/INT8) on the Orin, measured
   for latency, power, action agreement and held-out task performance
   ([Benchmarks](#benchmarks)). FP16 keeps task performance; post-training INT8 does
-  not. The closed loop runs as a client/server deployment on a single machine
-  ([Live demo](#live-demo-clientserver), protocol in [hil/SPEC.md](hil/SPEC.md)).
+  not. The closed loop runs as a client/server deployment, protocol in
+  [hil/SPEC.md](hil/SPEC.md):
+  - on a single machine over loopback ([Live demo](#live-demo-clientserver))
+  - with the simulator client on a laptop and the policy server on the Orin, over
+    home Wi-Fi ([Real hardware-in-the-loop](#real-hardware-in-the-loop-laptop--orin))
 
 Simulation is built on
 [gym-pybullet-drones](https://github.com/utiasDSL/gym-pybullet-drones) (PyBullet).
@@ -683,8 +686,9 @@ spaced further apart.
 
 ## Live demo (client/server)
 
-**Client/server deployment on a single machine.** This is *not* hardware-in-the-loop
-yet: the client has not run on another machine.
+**Client/server deployment on a single machine**, over loopback. The run with the
+client on another machine (a laptop, over Wi-Fi) is in
+[Real hardware-in-the-loop](#real-hardware-in-the-loop-laptop--orin).
 - **Server:** a policy server process (`hil/server.py`: seed 1 final, TensorRT FP16)
   sees only observations and returns actions.
 - **Client:** a simulator client process (`hil/client.py`: `DroneNavEnv`, seeds,
