@@ -92,10 +92,16 @@ def test_payload_codecs():
 
 
 # ----------------------------------------------------------------- end to end
+def server_env():
+    env = {**os.environ, "PYTHONNOUSERSITE": "1"}
+    env.pop("DRONENAV_HIL_TOKEN", None)  # tests pass tokens explicitly
+    return env
+
+
 def start_server(*args):
     proc = subprocess.Popen([sys.executable, "-u", "-m", "hil.server", "--bind", "127.0.0.1:0", *args],
                             cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                            start_new_session=True, env={**os.environ, "PYTHONNOUSERSITE": "1"})
+                            start_new_session=True, env=server_env())
     t0 = time.time()
     for line in proc.stdout:
         if line.startswith("listening on"):
@@ -190,6 +196,87 @@ def test_ort_loop_matches_local_run(ort_server, tiny_artifacts):
         env.close()
     local_eps = evaluate(env.cfg, factory, seeds)
     assert [(r.reason, r.steps) for r, _ in remote] == [(r.reason, r.steps) for r in local_eps]
+
+
+# ----------------------------------------------------------------- safety: token, timeout, bind
+def test_is_loopback_and_check_token():
+    from hil.server import check_token, is_loopback
+
+    assert is_loopback("127.0.0.1") and is_loopback("::1") and is_loopback("localhost")
+    assert not is_loopback("0.0.0.0") and not is_loopback("192.168.1.50") and not is_loopback("10.0.0.2")
+    assert check_token({}, None) is None and check_token({"token": "x"}, None) is None
+    assert check_token({"token": "s3cret"}, "s3cret") is None
+    assert "wrong token" in check_token({"token": "s3cret!"}, "s3cret")
+    assert "requires a token" in check_token({}, "s3cret")
+    assert "requires a token" in check_token({"token": ""}, "s3cret")
+
+
+@pytest.fixture(scope="module")
+def token_server(tiny_artifacts):
+    proc, addr = start_server("--artifacts", str(tiny_artifacts), "--backend", "ort_cpu", "--token", "s3cret",
+                              "--handshake-timeout", "1")
+    yield addr
+    stop_server(proc)
+
+
+def test_token_is_required_and_checked(token_server):
+    from hil.client import PolicyClient
+
+    spec = {"depth_shape": [1, 64, 64], "state_dim": 7, "dtype": "float32"}
+    with pytest.raises(P.RemoteError, match="requires a token"):
+        PolicyClient(token_server, spec)
+    with pytest.raises(P.RemoteError, match="wrong token"):
+        PolicyClient(token_server, spec, token="guess")
+    c = PolicyClient(token_server, spec, token="s3cret")  # still serving after the refusals
+    a, tm = c.request(np.zeros((1, 64, 64), np.float32), np.zeros(7, np.float32), episode=1)
+    assert a.shape == (4,) and tm["rtt_ms"] > 0
+    c.close()
+
+
+def test_token_via_environment_and_client_cli_refusal(token_server, tmp_path):
+    env = {**server_env(), "DRONENAV_HIL_TOKEN": "nope"}
+    r = subprocess.run([sys.executable, "-m", "hil.client", "--server", token_server, "--seeds", "1000001000:1",
+                        "--out", str(tmp_path / "run")], cwd=REPO_ROOT, env=env, capture_output=True, text=True,
+                       timeout=120)
+    assert r.returncode != 0 and "refused the connection" in r.stderr and "wrong token" in r.stderr
+    env["DRONENAV_HIL_TOKEN"] = "s3cret"
+    r = subprocess.run([sys.executable, "-m", "hil.client", "--server", token_server, "--seeds", "1000001000:1",
+                        "--out", str(tmp_path / "run")], cwd=REPO_ROOT, env=env, capture_output=True, text=True,
+                       timeout=120)
+    assert r.returncode == 0, r.stderr
+    assert json.loads((tmp_path / "run" / "summary.json").read_text())["n_episodes"] == 1
+
+
+def test_idle_connection_is_dropped_after_handshake_timeout(token_server):
+    from hil.client import PolicyClient
+
+    host, port = P.parse_address(token_server)
+    idle = socket.create_connection((host, port))
+    idle.settimeout(5)
+    t0 = time.time()
+    assert idle.recv(1) == b""  # server closed it after --handshake-timeout 1
+    assert time.time() - t0 < 4
+    idle.close()
+    c = PolicyClient(token_server, {"depth_shape": [1, 64, 64], "state_dim": 7, "dtype": "float32"}, token="s3cret")
+    c.close()
+
+
+def test_server_refuses_lan_bind_without_token(tiny_artifacts):
+    r = subprocess.run([sys.executable, "-m", "hil.server", "--artifacts", str(tiny_artifacts), "--backend",
+                        "ort_cpu", "--bind", "0.0.0.0:0"], cwd=REPO_ROOT, env=server_env(), capture_output=True,
+                       text=True, timeout=60)
+    assert r.returncode != 0 and "refusing to listen on 0.0.0.0" in r.stderr and "listening" not in r.stdout
+
+
+def test_sleep_until_is_accurate():
+    from hil.client import sleep_until
+
+    errs = []
+    for _ in range(20):
+        target = time.perf_counter() + 0.01
+        sleep_until(target)
+        errs.append(time.perf_counter() - target)
+    assert min(errs) >= 0 and max(errs) < 0.002
 
 
 # ----------------------------------------------------------------- TensorRT (GPU)

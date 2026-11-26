@@ -21,6 +21,8 @@ import argparse
 import csv
 import gzip
 import json
+import os
+import platform
 import select
 import socket
 import time
@@ -32,14 +34,27 @@ import numpy as np
 from hil import protocol as P
 
 STEP_FIELDS = ("episode_seed", "step", "seq", "rtt_ms", "server_queue_ms", "infer_ms", "network_ms", "sim_ms",
-               "deadline_miss", "late_by_ms")
+               "deadline_miss", "late_by_ms", "start_late_ms")
+# time.sleep on Windows / Python 3.10 can overshoot by up to one timer tick (~15.6 ms);
+# sleep coarsely until this close to the target, then spin.
+SPIN_S = 0.020 if os.name == "nt" else 0.002
+
+
+def sleep_until(t_target: float) -> None:
+    """Sleep until ``time.perf_counter() >= t_target`` with sub-millisecond accuracy."""
+    while True:
+        left = t_target - time.perf_counter()
+        if left <= 0:
+            return
+        if left > SPIN_S:
+            time.sleep(left - SPIN_S)
 
 
 class PolicyClient:
     """One TCP connection to a policy server; at most one OBS in flight."""
 
     def __init__(self, address: str, obs_spec: dict, mode: str = "lockstep", policy_hz: float = 20.0,
-                 connect_timeout_s: float = 10.0):
+                 connect_timeout_s: float = 10.0, token: str | None = None):
         from hil.server import git_commit
 
         host, port = P.parse_address(address)
@@ -49,10 +64,17 @@ class PolicyClient:
         self.wire = obs_spec["dtype"]
         self.seq = 0
         self.outstanding: int | None = None  # seq of an ACT we gave up waiting for
-        P.send_json(self.sock, P.HELLO, {"obs_spec": obs_spec, "action_dim": P.ACT_DIM, "policy_hz": policy_hz,
-                                         "mode": mode, "git_commit": git_commit()})
-        h, payload = P.recv_message(self.sock)
-        P.expect(h, payload, P.HELLO_ACK)
+        hello = {"obs_spec": obs_spec, "action_dim": P.ACT_DIM, "policy_hz": policy_hz, "mode": mode,
+                 "git_commit": git_commit()}
+        if token:
+            hello["token"] = token
+        P.send_json(self.sock, P.HELLO, hello)
+        try:
+            h, payload = P.recv_message(self.sock)
+            P.expect(h, payload, P.HELLO_ACK)
+        except BaseException:
+            self.sock.close()
+            raise
         self.server_info = P.decode_json(payload)
         theirs = self.server_info.get("obs_spec", {})
         if theirs != obs_spec:
@@ -131,10 +153,10 @@ def run_episode(env, client: PolicyClient, seed: int, mode: str = "lockstep", de
     step = 0
     while True:
         deadline = None
+        start_late = None
         if mode == "realtime":
-            now = time.perf_counter()
-            if now < t_period:
-                time.sleep(t_period - now)
+            sleep_until(t_period)
+            start_late = (time.perf_counter() - t_period) * 1e3
             deadline = t_period + deadline_ms / 1e3
         action, tm = client.request(obs["depth"], obs["state"], episode=seed, deadline=deadline)
         if action is not None and extra_delay_ms > 0:
@@ -142,7 +164,7 @@ def run_episode(env, client: PolicyClient, seed: int, mode: str = "lockstep", de
             if deadline is not None and usable > deadline:
                 action, tm["late_by_ms"] = None, (usable - deadline) * 1e3
             else:
-                time.sleep(extra_delay_ms / 1e3)
+                sleep_until(usable)
         miss = action is None
         if miss:
             misses += 1
@@ -167,7 +189,8 @@ def run_episode(env, client: PolicyClient, seed: int, mode: str = "lockstep", de
             step_rows.append({"episode_seed": seed, "step": step, "seq": tm["seq"], "rtt_ms": tm.get("rtt_ms"),
                               "server_queue_ms": tm.get("server_queue_ms"), "infer_ms": tm.get("infer_ms"),
                               "network_ms": tm.get("network_ms"), "sim_ms": sim_ms, "deadline_miss": int(miss),
-                              "late_by_ms": tm.get("late_by_ms", tm.get("late_prev_ms"))})
+                              "late_by_ms": tm.get("late_by_ms", tm.get("late_prev_ms")),
+                              "start_late_ms": start_late})
         t_period += period
         if term or trunc:
             break
@@ -223,7 +246,7 @@ def summarize_run(results, step_rows, period_ms: float, server_info: dict, args_
     task["collision_ci95"] = wilson(sum(r.reason == "collision" for r in results), n)
     rtt = [r["rtt_ms"] for r in step_rows]
     lat = {k: _stats(r[k] for r in step_rows) for k in ("rtt_ms", "server_queue_ms", "infer_ms", "network_ms",
-                                                         "sim_ms")}
+                                                         "sim_ms", "start_late_ms")}
     lat["loop_ms"] = _stats(r["rtt_ms"] + r["sim_ms"] for r in step_rows if r["rtt_ms"] is not None)
     out = {"args": args_dict, "server": server_info, "n_episodes": n, "n_steps": len(step_rows), "task": task,
            "latency": lat, "period_ms": period_ms,
@@ -235,8 +258,14 @@ def summarize_run(results, step_rows, period_ms: float, server_info: dict, args_
            "rtt_missing": sum(v is None for v in rtt)}
     if reference is not None:
         mine = {r.seed: (r.reason, r.steps) for r in results}
-        d = outcome_diff(reference, mine)
-        out["vs_reference"] = {k: v for k, v in d.items()}
+        out["vs_reference"] = outcome_diff(reference, mine)
+        # rates of the reference run on the SAME seeds (across machines, compare these, not identity)
+        ref = [reference[s][0] for s in mine if s in reference]
+        if ref:
+            k_s, k_c = ref.count("success"), ref.count("collision")
+            out["reference_on_same_seeds"] = {"n": len(ref), "success_rate": k_s / len(ref),
+                                              "success_ci95": wilson(k_s, len(ref)),
+                                              "collision_rate": k_c / len(ref), "collision_ci95": wilson(k_c, len(ref))}
     return out
 
 
@@ -254,7 +283,9 @@ def main(argv=None) -> None:
     ap.add_argument("--record-seeds", default="", help="comma-separated seeds whose trajectories are saved (npz)")
     ap.add_argument("--reference", default=None, help="episodes CSV to compare outcomes with, seed by seed")
     ap.add_argument("--reference-policy", default=None, help="policy / engine name in --reference")
+    ap.add_argument("--token", default=None, help="shared token the server requires (default: $DRONENAV_HIL_TOKEN)")
     args = ap.parse_args(argv)
+    token = args.token or os.environ.get("DRONENAV_HIL_TOKEN") or None
 
     from envs.config import REPO_ROOT, load_env_config
     from envs.nav_env import DroneNavEnv
@@ -266,7 +297,15 @@ def main(argv=None) -> None:
     env = DroneNavEnv(load_env_config(env_path if env_path.is_absolute() else REPO_ROOT / env_path))
     seeds = seed_list(args.seeds)
     record_seeds = {int(s) for s in args.record_seeds.split(",") if s}
-    client = PolicyClient(args.server, obs_spec_for(env, args.depth_dtype), args.mode, env.cfg.sim.policy_freq)
+    try:
+        client = PolicyClient(args.server, obs_spec_for(env, args.depth_dtype), args.mode, env.cfg.sim.policy_freq,
+                              token=token)
+    except P.RemoteError as e:
+        env.close()
+        raise SystemExit(f"server {args.server} refused the connection: {e}")
+    except OSError as e:
+        env.close()
+        raise SystemExit(f"cannot connect to {args.server}: {e} (is the server running and reachable? firewall?)")
     print(f"connected to {args.server}: {client.server_info.get('backend')} "
           f"({client.server_info.get('engine_precision')}), model {client.server_info.get('model')}", flush=True)
     results, step_rows = [], []
@@ -302,13 +341,19 @@ def main(argv=None) -> None:
     summary = summarize_run(results, step_rows, 1e3 / env.cfg.sim.policy_freq, client.server_info, vars(args),
                             reference)
     summary["wall_s"] = time.perf_counter() - t0
+    summary["client_platform"] = {"system": platform.system(), "release": platform.release(),
+                                  "machine": platform.machine(), "python": platform.python_version()}
     (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
     t, l = summary["task"], summary["latency"]["rtt_ms"]
     print(f"success {t['success_rate']:.1%} {tuple(round(100 * x, 1) for x in t['success_ci95'])}  collision "
           f"{t['collision_rate']:.1%} {tuple(round(100 * x, 1) for x in t['collision_ci95'])}  rtt mean {l['mean']:.3f} "
-          f"p50 {l['p50']:.3f} p95 {l['p95']:.3f} p99 {l['p99']:.3f} ms  misses {summary['deadline_miss_rate']:.4f}"
+          f"p50 {l['p50']:.3f} p95 {l['p95']:.3f} p99 {l['p99']:.3f} ms  deadline misses {sum(r['deadline_miss'] for r in step_rows)}/{len(step_rows)}"
           + (f"  same outcome as reference {summary['vs_reference']['same_reason']}/{summary['vs_reference']['n']}"
              if reference else ""), flush=True)
+    if ref := summary.get("reference_on_same_seeds"):
+        print(f"reference on the same {ref['n']} seeds: success {ref['success_rate']:.1%} "
+              f"{tuple(round(100 * x, 1) for x in ref['success_ci95'])}  collision {ref['collision_rate']:.1%} "
+              f"{tuple(round(100 * x, 1) for x in ref['collision_ci95'])}", flush=True)
 
 
 if __name__ == "__main__":

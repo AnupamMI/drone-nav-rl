@@ -7,12 +7,27 @@ Holds one actor (TensorRT engine, or onnxruntime on the CPU) and no simulator or
 code: it only sees what a flight computer would. Serves one client at a time; with
 ``--once`` it exits after the first client says BYE. Prints ``listening on HOST:PORT``
 once ready (``--bind HOST:0`` picks a free port).
+
+Safety (the server has no encryption; use it only on a trusted home network or your
+own phone hotspot, and stop it when done):
+- the default bind is loopback (127.0.0.1); a LAN address must be given explicitly;
+- ``--token`` (or the DRONENAV_HIL_TOKEN environment variable) sets a shared token the
+  client must send in HELLO; a missing or wrong token is refused with an ERROR. The
+  server refuses to listen on a non-loopback address without a token unless
+  ``--insecure-no-token`` is given. The token is sent in clear text: it keeps other
+  devices from driving the server by accident, it is not protection against an
+  attacker on the same network;
+- a client that does not complete the handshake within ``--handshake-timeout`` s is
+  dropped, so an idle connection cannot block the single-client server.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
+import ipaddress
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -25,6 +40,32 @@ from hil import protocol as P
 
 BACKENDS = ("trt_fp16", "trt_fp32", "trt_int8", "ort_cpu")
 DEFAULT_ARTIFACTS = "deploy/artifacts/curriculum_s1"
+TOKEN_ENV = "DRONENAV_HIL_TOKEN"
+
+
+def is_loopback(host: str) -> bool:
+    """True if every address ``host`` resolves to is a loopback address."""
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except socket.gaierror:
+        return False
+    return bool(infos) and all(ipaddress.ip_address(i[4][0].split("%")[0]).is_loopback for i in infos)
+
+
+def check_token(hello: dict, expected: str | None) -> str | None:
+    """Reason to refuse (missing / wrong token), or None. Constant-time comparison."""
+    if not expected:
+        return None
+    got = hello.get("token")
+    if not isinstance(got, str) or not got:
+        return "this server requires a token; none was sent (client: --token or %s)" % TOKEN_ENV
+    if not hmac.compare_digest(got.encode(), expected.encode()):
+        return "wrong token"
+    return None
 
 
 def _sha256(path: Path) -> str:
@@ -91,12 +132,32 @@ def check_hello(hello: dict, actor: Actor) -> str | None:
     return None
 
 
-def serve_client(conn: socket.socket, actor: Actor, log=print, power_out: Path | None = None) -> dict:
-    """Run one client session until BYE / disconnect. Returns per-session counters."""
-    stats = {"obs": 0, "episodes": 0, "infer_ms_sum": 0.0}
-    h, payload = P.recv_message(conn)
+def handshake(conn: socket.socket, token: str | None, timeout_s: float, log=print) -> dict | None:
+    """Read HELLO within ``timeout_s`` and check the token. Returns the HELLO dict, or None
+    after sending ERROR (wrong / missing token)."""
+    conn.settimeout(timeout_s)
+    try:
+        h, payload = P.recv_message(conn)
+    except socket.timeout:
+        raise ConnectionError(f"no HELLO within {timeout_s:g} s") from None
+    finally:
+        conn.settimeout(None)
     P.expect(h, payload, P.HELLO)
     hello = P.decode_json(payload)
+    if reason := check_token(hello, token):
+        P.send_json(conn, P.ERROR, {"code": "auth", "message": reason})
+        log(f"refused client: {reason}")
+        return None
+    return hello
+
+
+def serve_client(conn: socket.socket, actor: Actor, log=print, power_out: Path | None = None,
+                 token: str | None = None, handshake_timeout_s: float = 10.0) -> dict:
+    """Run one client session until BYE / disconnect. Returns per-session counters."""
+    stats = {"obs": 0, "episodes": 0, "infer_ms_sum": 0.0}
+    hello = handshake(conn, token, handshake_timeout_s, log)
+    if hello is None:
+        return stats
     if reason := check_hello(hello, actor):
         P.send_json(conn, P.ERROR, {"code": "obs_spec", "message": reason})
         log(f"refused client: {reason}")
@@ -148,19 +209,32 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--artifacts", default=DEFAULT_ARTIFACTS, help="dir with actor.onnx, actor_onnx.json, engines")
     ap.add_argument("--backend", default="trt_fp16", choices=BACKENDS)
-    ap.add_argument("--bind", default="127.0.0.1:5555", help="HOST:PORT to listen on (0.0.0.0 for all interfaces)")
+    ap.add_argument("--bind", default="127.0.0.1:5555", help="HOST:PORT to listen on; default loopback. A LAN address "
+                    "(e.g. 192.168.1.50:5555) exposes the server and needs a token")
     ap.add_argument("--once", action="store_true", help="exit after the first client session")
     ap.add_argument("--power-out", default=None, help="write tegrastats power over each session to this JSON")
+    ap.add_argument("--token", default=None, help=f"shared token clients must send (default: ${TOKEN_ENV})")
+    ap.add_argument("--insecure-no-token", action="store_true",
+                    help="allow listening on a non-loopback address without a token")
+    ap.add_argument("--handshake-timeout", type=float, default=10.0, help="seconds a new client has to send HELLO")
     args = ap.parse_args(argv)
+    token = args.token or os.environ.get(TOKEN_ENV) or None
+    host, port = P.parse_address(args.bind)
+    if not is_loopback(host) and not token and not args.insecure_no_token:
+        raise SystemExit(f"refusing to listen on {host} (not loopback) without a token: pass --token or set "
+                         f"{TOKEN_ENV} (or --insecure-no-token if you really mean it)")
 
     from envs.config import REPO_ROOT
     artifacts = Path(args.artifacts)
     artifacts = artifacts if artifacts.is_absolute() else REPO_ROOT / artifacts
     actor = Actor(artifacts, args.backend)
     actor(np.zeros(actor.depth_shape, np.float32), np.zeros(actor.state_dim, np.float32))  # warm up
-    host, port = P.parse_address(args.bind)
     srv = socket.create_server((host, port), family=socket.AF_INET6 if ":" in host else socket.AF_INET, backlog=1)
-    print(f"listening on {host}:{srv.getsockname()[1]} backend={args.backend} model={actor.info['model']}", flush=True)
+    print(f"listening on {host}:{srv.getsockname()[1]} backend={args.backend} model={actor.info['model']} "
+          f"token={'required' if token else 'none'}", flush=True)
+    if not is_loopback(host):
+        print("WARNING: reachable from the network. Use only on a trusted home network or your own hotspot "
+              "(never public Wi-Fi), and stop the server (Ctrl+C) when done.", flush=True)
 
     def log(msg):
         print(f"[server {time.strftime('%H:%M:%S')}] {msg}", flush=True)
@@ -172,7 +246,8 @@ def main(argv=None) -> None:
             log(f"client connected from {peer[0]}:{peer[1]}")
             with conn:
                 try:
-                    s = serve_client(conn, actor, log, Path(args.power_out) if args.power_out else None)
+                    s = serve_client(conn, actor, log, Path(args.power_out) if args.power_out else None,
+                                     token, args.handshake_timeout)
                     log(f"session ended: {s['episodes']} episodes, {s['obs']} observations")
                 except P.ProtocolError as e:
                     log(f"session aborted: {e}")
