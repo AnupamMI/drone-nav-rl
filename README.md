@@ -2,12 +2,12 @@
 
 Depth-based obstacle-avoidance navigation for a quadrotor with deep reinforcement
 learning. A PPO policy is trained in simulation and compared against a classical
-planner. Planned next: export to ONNX / TensorRT, benchmarking on an NVIDIA Jetson AGX
-Orin, and a hardware-in-the-loop setup where the simulator streams sensor data to the
-Jetson and the Jetson returns control commands.
+planner. The policy is exported to ONNX / TensorRT and benchmarked on an NVIDIA Jetson
+AGX Orin. Planned next: a hardware-in-the-loop setup where the simulator streams sensor
+data to the Jetson and the Jetson returns control commands.
 
-> **Status: Work in progress: training and evaluation results are final for seeds 0
-> and 1; TensorRT benchmark and demo are pending.** Every number in this README
+> **Status: Work in progress: training, evaluation and the TensorRT benchmark are
+> final for seeds 0 and 1; hardware-in-the-loop and demo are pending.** Every number in this README
 > comes from a real run. Cells marked *TBD* have not been measured yet, and nothing
 > unmeasured is claimed.
 
@@ -27,10 +27,11 @@ Jetson and the Jetson returns control commands.
   curriculum over obstacle density.
 - **Baseline:** a classical planner (artificial potential field on the depth
   image) that uses the same observation as the policy.
-- **Deployment (code written, not yet run):** PyTorch → ONNX → TensorRT
-  (FP32/FP16/INT8) on the Orin, to be measured for latency, throughput, power and
-  task performance, then run in a closed sim ↔ Jetson loop (design only so far,
-  [hil/SPEC.md](hil/SPEC.md)).
+- **Deployment:** PyTorch → ONNX → TensorRT (FP32/FP16/INT8) on the Orin, measured
+  for latency, power, action agreement and held-out task performance
+  ([Benchmarks](#benchmarks)). FP16 keeps task performance; post-training INT8 does
+  not. A closed sim ↔ Jetson loop is designed but not built yet
+  ([hil/SPEC.md](hil/SPEC.md)).
 
 Simulation is built on
 [gym-pybullet-drones](https://github.com/utiasDSL/gym-pybullet-drones) (PyBullet).
@@ -510,6 +511,7 @@ python -m deploy.export_onnx                                   # actor -> ONNX, 
 python -m deploy.record_obs                                    # calibration + agreement observations (own seeds)
 python -m deploy.build_trt                                     # TensorRT FP32 / FP16 / INT8 engines
 python -m deploy.benchmark                                     # latency, FPS, power, action agreement, held-out task
+python -m deploy.benchmark --config configs/deploy_s0.yaml --skip-latency   # seed 0: agreement + task only
 DRONENAV_TRT_TESTS=1 pytest tests/test_deploy.py               # GPU engine-build tests (skipped by default)
 ```
 
@@ -532,17 +534,102 @@ tests/       pytest suite (config, depth conversion, layouts, env behaviour)
 
 ## Benchmarks
 
-*Not measured yet.* To be measured with `deploy/benchmark.py` on the Orin in MAXN,
-batch size 1, latency including host↔device copies. Tolerances and pass criteria are
-fixed in advance in [configs/deploy.yaml](configs/deploy.yaml).
+Measured with `deploy/benchmark.py` on the Orin. Setup:
+- **Board:** MAXN power mode, clocks locked with `jetson_clocks`, checked from
+  sysfs before and after the run. All 12 CPU cores ran at min = max = 2201.6 MHz and
+  the GPU at min = max = 1300.5 MHz. EMC is not readable without root, so it was not
+  checked. The desktop session (Xorg, gnome-shell) was running.
+- **Software:** TensorRT 10.3, torch 2.11, onnxruntime 1.23.
+- **Pass criteria:** the tolerances and pass criteria in
+  [configs/deploy.yaml](configs/deploy.yaml) were fixed before any engine was built.
 
-| Backend | Precision | p50 latency (ms) | p95 latency (ms) | FPS | Power above idle (W) | Max action diff vs PyTorch FP32 | Held-out success / collision |
+**Model:** the seed 1 final checkpoint, **chosen after seeing both seeds' held-out
+results** (94.8% vs 93.6% success). Both seeds have the same architecture, so
+latency and power apply to both. Seed 0 got the accuracy checks only (agreement and
+task). Full reports:
+[results/deploy/curriculum_s1/benchmark.md](results/deploy/curriculum_s1/benchmark.md)
+and [results/deploy/curriculum_s0/benchmark.md](results/deploy/curriculum_s0/benchmark.md).
+
+**Engines.** Built at batch 1, with a profile allowing up to batch 8.
+- **FP32:** TF32 is cleared, so it is true FP32.
+- **FP16:** the FP16 flag is set.
+- **INT8:** post-training calibration (entropy calibrator) on **2,176
+  observations**, recorded with the FP32 actor on 64 of the run's own **training**
+  seeds. These were episodes from the default stage, recorded on env_default. No
+  held-out or selection seed was used.
+- **Per-layer check:** reading the kernel names confirms that all 9 conv/GEMM
+  layers run in the engine's precision.
+
+Two settings were changed after the first build, before any number was measured:
+- TensorRT's default TF32 had turned the "FP32" engine into TF32.
+- With INT8 merely *permitted*, TensorRT picked no INT8 kernel at all at batch 1.
+  The conv and GEMM layers are now requested in INT8.
+
+**Latency, power, agreement** (batch 1, seed 1):
+- **What is timed:** one control-loop decision per timed iteration, on recorded
+  observations: 300 warm-up runs, then 3,000 timed runs.
+- **Loop:** preprocess (obs dict → float32 batch), inference (host→device copy,
+  network, device→host copy, synchronised), and clip.
+- **Power:** the sum of the VDD_GPU_SOC, VDD_CPU_CV and VIN_SYS_5V0 rails from
+  tegrastats (100 ms sampling), over 20 s of back-to-back decisions per backend.
+  Idle was 17.46 W.
+- **Agreement:** max |action − PyTorch FP32 (CPU)| over 2,218 recorded
+  observations from seeds used nowhere else. Actions are in [−1, 1].
+
+| Backend | Precision | Loop mean / p50 / p95 / p99 (ms) | FPS | Power (W) | Above idle (W) | mJ / decision (above idle) | Max action diff | Agreement (tol) |
+|---|---|---|---|---|---|---|---|---|
+| PyTorch (CUDA) | FP32 | 3.07 / 2.72 / 5.45 / 6.56 | 325 | 19.11 | 1.65 | 5.16 | 6.6e-7 | reference GPU |
+| ONNX Runtime (CPU, 1 thread) | FP32 | 0.27 / 0.26 / 0.29 / 0.31 | 3,734 | 19.13 | 1.68 | 0.45 | 7.8e-7 | pass (1e-4) |
+| TensorRT | FP32 | 1.18 / 0.43 / 5.70 / 5.92 | 850 | 19.48 | 2.02 | 2.48 | 5.4e-7 | pass (1e-3) |
+| TensorRT | FP16 | 1.25 / 0.44 / 6.14 / 6.33 | 801 | 18.88 | 1.42 | 1.83 | 5.6e-3 | pass (2e-2) |
+| TensorRT | INT8 | 1.23 / 0.48 / 6.14 / 6.41 | 815 | 18.39 | 0.93 | 0.93 | **1.43** | **FAIL** (1e-1) |
+
+- **Fastest backend:** for this small network at batch 1, **ONNX Runtime on one
+  CPU core is the fastest and most predictable**. TensorRT's median (0.43 ms) is
+  dominated by launch and copy overhead, and INT8 and FP16 bring no speed-up.
+- **GPU tails:** every GPU backend shows a bimodal tail. About 15–26% of calls take
+  about 6 ms, so the mean is far above the median.
+  - The tail is still there with tegrastats off, so the sampling thread is not the
+    cause.
+  - The cause is not established. Sharing the GPU with the desktop compositor is
+    one untested candidate.
+  - Even the p99 of 6.6 ms is far inside the 50 ms control period (20 Hz).
+- **Preprocess + postprocess:** 0.02–0.03 ms on every backend.
+- **Power differences are small:** 1–2 W above a 17.5 W idle, from one 20 s window
+  each. Treat them as rough. Temperatures at the end: tj 53.3 °C, GPU 49.0 °C.
+
+**Held-out task performance** (500 env_default seeds, engine in the loop, batch 1,
+4 workers). FP16 and INT8 pass if success drops ≤ 1 pp and collisions rise ≤ 1 pp
+versus TensorRT FP32:
+
+| Seed | Engine | Success [95% CI] | Collision [95% CI] | OOB | Timeout | vs TRT FP32 | Same outcome as TRT FP32 |
 |---|---|---|---|---|---|---|---|
-| PyTorch (CUDA) | FP32 | TBD | TBD | TBD | TBD | reference | – |
-| ONNX Runtime (CPU) | FP32 | TBD | TBD | TBD | TBD | TBD | 93.6% / 6.2% (= final_eval row above) |
-| TensorRT | FP32 | TBD | TBD | TBD | TBD | TBD | TBD |
-| TensorRT | FP16 | TBD | TBD | TBD | TBD | TBD | TBD |
-| TensorRT | INT8 | TBD | TBD | TBD | TBD | TBD | TBD |
+| 1 | ONNX Runtime FP32 (final_eval) | 94.8% [92.5, 96.4] | 4.8% [3.2, 7.0] | 0.2% | 0.2% | – | 497 / 500 |
+| 1 | TensorRT FP32 | 94.6% [92.3, 96.3] | 5.0% [3.4, 7.3] | 0.2% | 0.2% | reference | – |
+| 1 | TensorRT FP16 | 94.8% [92.5, 96.4] | 5.2% [3.6, 7.5] | 0% | 0% | +0.2 / +0.2 pp: pass | 484 / 500 |
+| 1 | TensorRT INT8 | **75.0% [71.0, 78.6]** | **10.6% [8.2, 13.6]** | 8.6% | 5.8% | **−19.6 / +5.6 pp: FAIL** | 366 / 500 |
+| 0 | ONNX Runtime FP32 (final_eval) | 93.6% [91.1, 95.4] | 6.2% [4.4, 8.7] | 0.2% | 0% | – | 486 / 500 |
+| 0 | TensorRT FP32 | 93.6% [91.1, 95.4] | 6.2% [4.4, 8.7] | 0.2% | 0% | reference | – |
+| 0 | TensorRT FP16 | 95.8% [93.7, 97.2] | 4.0% [2.6, 6.1] | 0.2% | 0% | +2.2 / −2.2 pp: pass | 467 / 500 |
+| 0 | TensorRT INT8 | **82.2% [78.6, 85.3]** | 6.6% [4.7, 9.1] | 11.0% | 0.2% | **−11.4 / +0.4 pp: FAIL** | 386 / 500 |
+
+- **FP16 keeps task performance on both seeds.** Seed 0's FP16 row (95.8% / 4.0%)
+  is *not* an improvement.
+  - The closed loop is chaotic: TensorRT FP32 and ONNX Runtime FP32 differ by
+    under 1e-6 in their actions, yet still end differently on 3 (seed 1) and 14
+    (seed 0) of the 500 seeds.
+  - FP16 changes 33 outcomes for seed 0, in both directions. Its +2.2 pp is within
+    that noise. It is not a reason to prefer FP16.
+- **Post-training INT8 hurts flying, on both seeds.** Success drops by 19.6 pp
+  (seed 1) and 11.4 pp (seed 0), mostly through out-of-bounds flights and, on seed
+  1, more collisions and timeouts.
+  - The action agreement fails by a wide margin: max 1.43 (seed 1) and 2.00
+    (seed 0) against a tolerance of 0.1. Mean error is 0.15 and 0.28.
+  - The cause is not established. Plausible, untested candidates: per-tensor
+    quantization of the 7-dim state input and of the tanh head.
+  - Neither mixed precision (e.g. INT8 CNN, FP16 heads), another calibrator, nor
+    quantization-aware training was tried.
+  - INT8 gives no latency gain at batch 1 here, so there is no reason to deploy it.
 
 ### Simulation throughput
 
