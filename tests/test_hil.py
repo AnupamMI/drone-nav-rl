@@ -332,3 +332,33 @@ def test_trt_fp32_float16_depth_within_agreement_tolerance():
     for _, rec in remote:
         local = np.concatenate([actor(d[None], s[None]) for d, s in zip(rec["depth"], rec["state"])])
         assert np.abs(local - rec["action"]).max() <= tol
+
+
+# ----------------------------------------------------------------- network echo
+def test_net_echo_round_trip_and_token(tmp_path):
+    proc = subprocess.Popen([sys.executable, "-u", "-m", "hil.net_echo", "server", "--bind", "127.0.0.1:0",
+                             "--token", "s3cret"], cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, start_new_session=True, env=server_env())
+    try:
+        addr = proc.stdout.readline().split()[2]
+        threading.Thread(target=lambda: [None for _ in proc.stdout], daemon=True).start()
+        from hil.net_echo import SIZES, run_client
+        with pytest.raises(P.RemoteError, match="wrong token"):
+            run_client(addr, "nope", 5, 2)
+        res = run_client(addr, "s3cret", 30, 3)
+        assert len(res) == 2 * len(SIZES)
+        assert all(r["n"] in (30, 3) and 0 < r["p50_ms"] <= r["p99_ms"] <= r["max_ms"] for r in res.values())
+        assert sorted(r["payload_bytes"] for r in res.values())[-1] == 16412
+        r = subprocess.run([sys.executable, "-m", "hil.net_echo", "client", "--server", addr, "--token", "s3cret",
+                            "--count", "10", "--paced-count", "2", "--out", str(tmp_path / "echo.json")],
+                           cwd=REPO_ROOT, env=server_env(), capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0, r.stderr
+        assert len(json.loads((tmp_path / "echo.json").read_text())["results"]) == 6
+    finally:
+        stop_server(proc)
+
+
+def test_net_echo_refuses_lan_bind_without_token():
+    r = subprocess.run([sys.executable, "-m", "hil.net_echo", "server", "--bind", "0.0.0.0:0"], cwd=REPO_ROOT,
+                       env=server_env(), capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0 and "refusing to listen" in r.stderr
