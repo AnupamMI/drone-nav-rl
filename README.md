@@ -6,8 +6,8 @@ planner. Planned next: export to ONNX / TensorRT, benchmarking on an NVIDIA Jets
 Orin, and a hardware-in-the-loop setup where the simulator streams sensor data to the
 Jetson and the Jetson returns control commands.
 
-> **Status: Work in progress: training and evaluation results are final for seed 0;
-> seed 1, TensorRT benchmark and demo are pending.** Every number in this README
+> **Status: Work in progress: training and evaluation results are final for seeds 0
+> and 1; TensorRT benchmark and demo are pending.** Every number in this README
 > comes from a real run. Cells marked *TBD* have not been measured yet, and nothing
 > unmeasured is claimed.
 
@@ -130,7 +130,7 @@ numbers exactly.
 | Potential field, tuned gains | 85.6% [82.2, 88.4] | 2.2% | 0% | 12.2% | 282 | 0.97 | 84.7% [81, 88] |
 | PPO curriculum, best checkpoint (1.69M), *reference only* | 95.6% [93.4, 97.1] | 2.2% | 2.2% | 0% | 146 | 0.88 | 95.3% [93, 97] |
 | **PPO curriculum, final (2.0M)** | **93.6% [91.1, 95.4]** | **6.2%** | 0.2% | 0% | 142 | 0.88 | 93.2% [91, 95] |
-| PPO curriculum, seed 1, final (2.0M) | TBD (training) | TBD | TBD | TBD | TBD | TBD | TBD |
+| PPO curriculum, seed 1, final (2.0M) | 94.8% [92.5, 96.4] | 4.8% | 0.2% | 0.2% | 137 | 0.90 | 94.5% [92, 96] |
 
 **env_easy** (forgetting check; 129 of 500 layouts blocked):
 
@@ -139,6 +139,7 @@ numbers exactly.
 | Potential field, tuned gains | 97.8% [96.1, 98.8] | 0.2% | 0% | 2.0% | 127 | 0.99 |
 | PPO curriculum, best checkpoint (1.69M), *reference only* | 99.6% [98.6, 99.9] | 0.2% | 0.2% | 0% | 103 | 0.94 |
 | PPO curriculum, final (2.0M) | 99.0% [97.7, 99.6] | 0.6% | 0.2% | 0.2% | 103 | 0.94 |
+| PPO curriculum, seed 1, final (2.0M) | 99.6% [98.6, 99.9] | 0.4% | 0% | 0% | 101 | 0.91 |
 
 **Success target met, collision target missed.** The pre-registered target as a
 whole is therefore **not met**. Judged on the final checkpoint, held-out env_default:
@@ -193,6 +194,54 @@ TensorBoard values are in
   937 logged updates had approx_kl > 0.03.
 
 ![Collapse at the medium -> default switch](results/curriculum_s0/collapse_780k_970k.png)
+
+### Second seed (`curriculum_s1`) and two-seed summary
+
+`curriculum_s1` used the identical config with only `seed=1` changed (training seeds
+1,000,000 + worker + 8k, disjoint from the selection and held-out seeds). It ran
+to 2,000,896 steps in 198.6 min from commit `370dce9`. Its best checkpoint is
+the final one (the last eval was a new best, at the same step and with identical
+weights), so no checkpoint choice was involved. The tuned planner was re-run in
+the same evaluation and matched the seed 0 evaluation episode for episode
+(600 of 600 rows identical, on both envs).
+
+Each seed is reported separately, with its own 500-seed interval. The two runs
+are **not pooled**: they are two training runs evaluated on the same 500 layouts,
+not 1,000 independent samples.
+
+| Held-out env_default (500 seeds) | Success [95% CI] | Collision [95% CI] | Success ≥ 93% | Collisions ≤ 4% | CI separates from planner |
+|---|---|---|---|---|---|
+| Potential field, tuned gains | 85.6% [82.2, 88.4] | 2.2% [1.2, 3.9] (11) | – | – | – |
+| PPO curriculum, seed 0, final | 93.6% [91.1, 95.4] | 6.2% [4.4, 8.7] (31) | met | **missed** | yes (91.1 > 88.4) |
+| PPO curriculum, seed 1, final | 94.8% [92.5, 96.4] | 4.8% [3.2, 7.0] (24) | met | **missed** | yes (92.5 > 88.4) |
+
+**Both seeds: success target met, collision target missed.** The pre-registered
+target is not met for either seed. Both final checkpoints beat the planner on
+success with non-overlapping intervals, and both collide more often than it does
+(2.2× and 2.8×). The planner's failures are mostly timeouts (12.2%). On env_easy
+both seeds stay at 99.0–99.6%, so neither shows forgetting.
+
+**Training dynamics differed between the seeds** (selection-seed evals, 100 seeds
+each):
+
+- **Seed 0** collapsed fully at the medium → default switch (0% on every env at
+  819k) and recovered by about 970k (see the finding above).
+- **Seed 1** did not collapse at the default switch: 76% at 768k and 819k, then 94%
+  at 870k. It dipped instead right after the **easy → medium** switch:
+  - default eval 83% (256k) → **43%** (307k), with collisions 13% → 56%, not out
+    of bounds
+  - easy eval 98% → 92%
+  - recovered to 85% / 99% at 358k and 95% / 100% at 410k
+  - during the medium stage, its default eval drifted from 95% (410k) to 76%
+    (768k), mostly through collisions
+- **One of two seeds collapsed at the default switch (seed 0).** The cause is not
+  established. Two seeds are too few to estimate how often this happens, or
+  whether the seed 1 dip is a milder form of the same mechanism.
+- **Selection evals are noisy.** Seed 1's last two default evals were 94% / 6%
+  collisions (1,996,800 steps) and 98% / 2% (2,000,896 steps). That is 4,096 steps
+  apart, at a learning rate of about 5e-7.
+
+Full tables: [results/final_eval/curriculum_s1/](results/final_eval/curriculum_s1/).
 
 Full tables, including the selection seeds and the clear-path subset:
 [results/final_eval/env_easy/summary.md](results/final_eval/env_easy/summary.md),
