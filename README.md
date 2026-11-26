@@ -3,11 +3,13 @@
 Depth-based obstacle-avoidance navigation for a quadrotor with deep reinforcement
 learning. A PPO policy is trained in simulation and compared against a classical
 planner. The policy is exported to ONNX / TensorRT and benchmarked on an NVIDIA Jetson
-AGX Orin. Planned next: a hardware-in-the-loop setup where the simulator streams sensor
-data to the Jetson and the Jetson returns control commands.
+AGX Orin. A policy server and a simulator client close the loop over TCP: observations
+go in and actions come out. So far both run on a single machine. Planned next: the
+client on a separate machine (hardware-in-the-loop).
 
-> **Status: Work in progress: training, evaluation and the TensorRT benchmark are
-> final for seeds 0 and 1; hardware-in-the-loop and demo are pending.** Every number in this README
+> **Status: Work in progress: training, evaluation, the TensorRT benchmark and the
+> single-machine client/server demo are final; hardware-in-the-loop (client on another
+> machine) is pending.** Every number in this README
 > comes from a real run. Cells marked *TBD* have not been measured yet, and nothing
 > unmeasured is claimed.
 
@@ -30,8 +32,8 @@ data to the Jetson and the Jetson returns control commands.
 - **Deployment:** PyTorch → ONNX → TensorRT (FP32/FP16/INT8) on the Orin, measured
   for latency, power, action agreement and held-out task performance
   ([Benchmarks](#benchmarks)). FP16 keeps task performance; post-training INT8 does
-  not. A closed sim ↔ Jetson loop is designed but not built yet
-  ([hil/SPEC.md](hil/SPEC.md)).
+  not. The closed loop runs as a client/server deployment on a single machine
+  ([Live demo](#live-demo-clientserver), protocol in [hil/SPEC.md](hil/SPEC.md)).
 
 Simulation is built on
 [gym-pybullet-drones](https://github.com/utiasDSL/gym-pybullet-drones) (PyBullet).
@@ -523,11 +525,11 @@ agents/      PPO training, policy network (CNN feature extractor), curriculum, r
 baselines/   go-to-goal, random, depth potential-field planner
 eval/        success / collision rate, path length, plots
 deploy/      ONNX export, TensorRT engine build, Jetson inference
-hil/         simulator <-> Jetson client/server (hardware-in-the-loop); design in hil/SPEC.md
+hil/         policy server + simulator client over TCP (protocol, server, client); spec in hil/SPEC.md
 configs/     YAML configs for env, training and evaluation
 results/     tables, curves and benchmark numbers (committed; videos are not)
 docker/      Dockerfiles (planned, empty)
-demo/        GIFs / short videos (planned, empty)
+demo/        GIFs of held-out replays (MP4s in demo/videos/ are git-ignored)
 scripts/     setup_jetson.sh, check_env.py, smoke_env.py, bench_vecenv.py
 tests/       pytest suite (config, depth conversion, layouts, env behaviour)
 ```
@@ -677,10 +679,106 @@ not grow with the batch size, so more envs per forward pass is the main lever.
 At the measured rate, **5M steps take about 8.2 h**, or about 6.6 h with evals
 spaced further apart.
 
+## Live demo (client/server)
+
+**Client/server deployment on a single machine.** This is *not* hardware-in-the-loop
+yet: the client has not run on another machine.
+- **Server:** a policy server process (`hil/server.py`: seed 1 final, TensorRT FP16)
+  sees only observations and returns actions.
+- **Client:** a simulator client process (`hil/client.py`: `DroneNavEnv`, seeds,
+  metrics, latency log) connects to it over TCP. The address is configurable, and all
+  runs used 127.0.0.1.
+- **Protocol:** [hil/SPEC.md](hil/SPEC.md). Each step sends one OBS (64×64 depth +
+  7-dim state) and gets one ACT back, with `TCP_NODELAY` and at most one request in
+  flight.
+- **Data:** [results/hil/](results/hil/) holds summaries, per-episode rows and
+  per-step latency logs.
+
+**Held-out results** (500 env_default seeds, deterministic). "Same as local" means
+the same (outcome, step count) as running the same engine in-process without
+sockets (the TensorRT FP16 row in [Benchmarks](#benchmarks)):
+
+| Run | Success [95% CI] | Collision [95% CI] | Same as local | Deadline misses |
+|---|---|---|---|---|
+| Local TensorRT FP16, no socket (reference) | 94.8% [92.5, 96.4] | 5.2% [3.6, 7.5] | – | – |
+| Lockstep, float32 depth on the wire | 94.8% [92.5, 96.4] | 5.2% [3.6, 7.5] | 500 / 500 | – |
+| Lockstep, float16 depth on the wire | 94.8% [92.5, 96.4] | 5.2% [3.6, 7.5] | 500 / 500 | – |
+| Realtime 20 Hz (wall clock, 40 ms deadline) | 94.8% [92.5, 96.4] | 5.2% [3.6, 7.5] | 500 / 500 | 2 of 68,941 steps |
+
+**The network layer changes no result.**
+- Every episode ends the same way, at the same step, as without sockets.
+- The actions received over the socket are bit-identical to the local engine's on
+  the same observations (tested on 20 held-out seeds for the FP32 and FP16 engines,
+  `tests/test_hil.py`).
+- Float16 depth on the wire also changed no outcome. The client still defaults to
+  float32.
+- The two realtime misses are consecutive steps (77–78) of seed 1000001257: one
+  stall of about 130 ms, cause unknown. The drone held its previous action for
+  those two steps, and the episode still ended as in the local run.
+
+**Round-trip latency** (client clock: OBS write → ACT fully read, 68,941 steps per
+run):
+
+| Run | RTT mean / p50 / p95 / p99 (ms) | Server inference mean / p50 / p99 (ms) | Network + serialisation mean (ms) | Sim step mean (ms) | Share of the 50 ms period: RTT mean / p99 | RTT + sim step mean / p99 |
+|---|---|---|---|---|---|---|
+| Lockstep | 1.70 / 1.52 / 2.92 / 5.53 | 1.36 / 1.16 / 5.10 | 0.26 | 6.84 | 3.4% / 11.1% | 17.1% / 25.9% |
+| Realtime 20 Hz | 3.49 / 3.32 / 6.44 / 7.01 | 2.91 / 2.74 / 6.40 | 0.44 | 7.49 | 7.0% / 14.0% | 22.0% / 29.8% |
+
+- **Where the time goes:** most of the round trip is TensorRT inference, including
+  the host↔device copies. Loopback TCP plus serialisation on both ends adds about
+  0.25–0.45 ms. This is loopback, not Ethernet.
+- **Realtime vs lockstep:** in realtime mode the GPU idles for about 40 ms between
+  requests, and inference takes about twice as long (median 2.7 vs 1.2 ms). This
+  wasn't investigated further.
+- **Worst case:** the slowest round trip in any run was 13.5 ms (27% of the
+  period).
+- **Power:** tegrastats on the server side, over each whole session, gave 18.8 W
+  (lockstep) and 17.5 W (realtime). This is the sum of three rails and includes the
+  simulator client on the same board, so it is not the policy's own power.
+
+**Replays** (top-down, 2× real time). PPO flies through the live server; the
+tuned planner and go-to-goal fly the same layout locally. PPO's depth input is shown
+next to its panel. Seeds are the first held-out seed meeting each fixed rule in
+`scripts/render_demo.py`.
+
+| Rule | Held-out seed | PPO (over socket) | Tuned planner | Go-to-goal |
+|---|---|---|---|---|
+| Straight line clear, all succeed | 1000001031 | success, 108 steps | success, 117 steps | success, 118 steps |
+| Straight line blocked | 1000001001 | success, 120 steps | success, 194 steps | collision, 64 steps |
+| Planner stalls | 1000001005 | success, 136 steps | timeout, 600 steps | collision, 51 steps |
+| PPO collides | 1000001034 | collision, 147 steps | success, 269 steps | collision, 154 steps |
+
+Steps are at 20 Hz (600 steps = the 30 s limit). The outcomes match the 500-seed
+runs above (PPO) and `results/final_eval/env_default` (planner, go-to-goal).
+
+![Clear path](demo/clear_path_seed1000001031.gif)
+![Blocked straight path](demo/blocked_path_seed1000001001.gif)
+![Planner stalls](demo/planner_stalls_seed1000001005.gif)
+![PPO collides](demo/ppo_collides_seed1000001034.gif)
+
+**Reproduce** (one command, about 1.5 h, of which the realtime run is about 1 h; it
+needs the seed-1 engines from `python -m deploy.build_trt`):
+
+```bash
+scripts/run_live_demo.sh                    # 3 held-out runs + GIFs -> results/hil/, demo/
+REALTIME=0 scripts/run_live_demo.sh         # skip the 1 h realtime run
+```
+
+Running the two processes by hand, e.g. with the client on another host (not tested
+yet; the client needs this repo and the sim env):
+
+```bash
+python -m hil.server --backend trt_fp16 --bind 0.0.0.0:5555       # on the Orin; --backend ort_cpu for ONNX Runtime
+python -m hil.client --server <orin-ip>:5555 --mode lockstep --seeds heldout --out results/hil/<run>
+python -m hil.client --server <orin-ip>:5555 --mode realtime --deadline-ms 40 --seeds heldout --out results/hil/<run>
+python scripts/render_demo.py --server <orin-ip>:5555               # demo GIFs (needs results/hil/lockstep_fp16)
+```
+
 ## Limitations
 
-- Simulation only: there is no physical drone. Results are sim-to-sim. The Jetson
-  is to be evaluated through hardware-in-the-loop (not built yet), not real flight.
+- Simulation only: there is no physical drone. Results are sim-to-sim. The
+  client/server loop has only run on one machine over loopback. A client on a
+  separate host (hardware-in-the-loop) and real flight are not done.
 - Depth comes from a perfect simulated camera. Real depth sensors add noise, holes
   and latency, which will be only partly modeled (if at all).
 - Obstacles are static boxes and cylinders in a bounded arena, with no moving
