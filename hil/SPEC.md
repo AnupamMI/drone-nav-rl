@@ -1,4 +1,9 @@
-# Hardware-in-the-loop: sim ↔ Orin spec (v0, not implemented yet)
+# Hardware-in-the-loop: sim ↔ Orin spec (v0)
+
+**Status:** v0 is implemented (`hil/protocol.py`, `hil/server.py`, `hil/client.py`,
+`tests/test_hil.py`). So far it has run only as a client/server deployment on a
+single machine, over loopback. Measured results are in the README section "Live demo
+(client/server)". Differences from the original draft are marked *(as built)*.
 
 **Goal:** run the closed loop with the policy on the Orin and the simulator in a
 separate process (on a host PC, or on the Orin itself over loopback). Measure what
@@ -53,7 +58,10 @@ Payloads:
   `onnx_sha256`, `tensorrt` version and `git_commit`. The client refuses to run if
   `obs_spec` disagrees.
 - **OBS:** depth as float16 `(k, 64, 64)` (8 KiB for k = 1), then state as float32
-  `(7,)`.
+  `(7,)`. *(As built:* the depth dtype is agreed in HELLO (`obs_spec.dtype`),
+  float32 (16 KiB) or float16. The client defaults to float32, so actions are
+  bit-identical to a local run. Float16 passed the check below on all 500 held-out
+  seeds, so it is available for slower links.*)*
   - Depth is in [0, 1] with 5 m range, so float16's 2⁻¹¹ relative step is about
     2.4 mm at 5 m. That is far below what the policy can resolve.
   - The server converts to float32 before inference. A v0 test checks that the
@@ -76,7 +84,10 @@ its own clock, and the server reports intervals on its own clock.
    doesn't depend on wall time, so results must match local TensorRT evaluation of
    the same engine exactly (see Validation).
 2. **realtime** (deployment-like): the client paces steps at 20 Hz wall clock (a
-   50 ms period).
+   50 ms period). *(As built:* the deadline is `--deadline-ms` after the period
+   starts, default 40 ms, which leaves time for the sim step inside the period. A
+   late ACT is read and discarded before the next OBS is sent, and `late_by_ms` is
+   measured when it is read, so it is an upper bound.*)*
    - If no ACT for this step has arrived by the deadline, the client applies the
      previous action (zero action on the first step) and counts a **deadline miss**.
    - A late ACT is discarded, and logged with how late it was.
@@ -88,7 +99,7 @@ its own clock, and the server reports intervals on its own clock.
 
 ## Latency log
 
-One CSV row per step (`hil_<run>/steps.csv`):
+One CSV row per step (`<out>/steps.csv.gz`, plus `episodes.csv` and `summary.json`):
 
 | Column | Meaning |
 |---|---|
@@ -97,6 +108,7 @@ One CSV row per step (`hil_<run>/steps.csv`):
 | `server_queue_ms` | server: `t_infer_start − t_recv` |
 | `infer_ms` | server: `t_infer_end − t_infer_start` (includes H2D/D2H copies) |
 | `network_ms` | `rtt − (t_infer_end − t_recv)`: wire time plus both ends' socket and serialisation overhead |
+| `sim_ms` | client: `env.step` time (physics + depth render), *as built* |
 | `deadline_miss` | 0/1 (realtime modes only) |
 | `late_by_ms` | how late a discarded ACT was |
 
@@ -136,12 +148,16 @@ Per run, `summary.json` holds:
   service (observation in, action out), which would be the next step.
 - Multiple drones or batched requests.
 
-## Planned files
+## Files (as built)
 
 ```
-hil/protocol.py   header + payload encode/decode, framed socket read/write
-hil/server.py     python -m hil.server --engine deploy/artifacts/<run>/actor_fp32.engine --bind 127.0.0.1:5555
-hil/client.py     python -m hil.client --server 127.0.0.1:5555 --mode lockstep|realtime [--extra-delay-ms D] --seeds heldout
-hil/README.md     how to run on loopback and over Ethernet
-tests/test_hil_protocol.py
+hil/protocol.py            header + payload encode/decode, framed socket read/write
+hil/server.py              python -m hil.server [--backend trt_fp16|trt_fp32|trt_int8|ort_cpu] --bind HOST:PORT
+hil/client.py              python -m hil.client --server HOST:PORT --mode lockstep|realtime [--extra-delay-ms D] --seeds heldout --out DIR
+scripts/run_live_demo.sh   one command: all held-out runs + demo videos (single machine)
+scripts/render_demo.py     top-down replays (PPO over the socket, planner and go-to-goal locally)
+tests/test_hil.py          protocol unit tests, ONNX Runtime loopback (CPU), TensorRT loopback (GPU, gated)
 ```
+
+How to run, on loopback and over Ethernet: README, section "Live demo (client/server)".
+Not done yet: a run with the client on another machine, and the injected-delay sweep.
